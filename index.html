@@ -309,9 +309,7 @@ function receiptLines(ed,w){
     L.push(...wrap(f.excerpt,w));
     L.push(...wrap(f.paper+(f.page?', p. '+f.page:''),w),...wrap(f.place+' · '+niceDate(f.date),w),dash);
   });
-  L.push('SOURCES');
-  ed.finds.forEach((f,k)=>L.push(...wrap('['+(k+1)+'] '+f.url.replace(/^https:\/\/(www\.)?/,''),w)));
-  L.push(...wrap('Library of Congress, Chronicling America',w),'',...center('~ fin ~',w),'','');
+  L.push('',...center('~ fin ~',w),'','');
   return L;
 }
 function testLines(w,paper,pw){
@@ -536,9 +534,9 @@ function render(fresh){
   if(ed.fallback)h+='<div class="fb">'+esc(ed.fallback)+'</div>';
   ed.finds.forEach((f,k)=>{
     const lead=k===0&&ed.paper;
-    h+='<div class="kind">'+(k+1)+'. '+(lead?'Front page':esc(PTM.LABEL[f.kind]))+'</div><div class="hl'+(lead?' lead':'')+'">'+esc(f.headline)+'</div><div>'+esc(f.excerpt)+'</div><div class="meta">'+esc(f.paper)+(f.page?', p. '+f.page:'')+'<br>'+esc(f.place)+' · '+esc(PTM.niceDate(f.date))+'<br>'+(f.url.startsWith('https://')?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener">View the page ['+(k+1)+']</a>':'')+'</div><hr>';
+    h+='<div class="kind">'+(k+1)+'. '+(lead?'Front page':esc(PTM.LABEL[f.kind]))+'</div><div class="hl'+(lead?' lead':'')+'">'+esc(f.headline)+'</div><div>'+esc(f.excerpt)+'</div><div class="meta">'+esc(f.paper)+(f.page?', p. '+f.page:'')+'<br>'+esc(f.place)+' · '+esc(PTM.niceDate(f.date))+(f.url.startsWith('https://')?'<span class="noprint"><br><a href="'+esc(f.url)+'" target="_blank" rel="noopener">See the original scan</a></span>':'')+'</div><hr>';
   });
-  h+='<div class="src"><b>Sources</b><br>'+ed.finds.map((f,k)=>'['+(k+1)+'] '+esc(f.url.replace(/^https:\/\/(www\.)?/,''))).join('<br>')+'<br>Library of Congress, Chronicling America</div><p class="c">~ fin ~</p>';
+  h+='<p class="c">~ fin ~</p>';
   const r=$('receipt');r.innerHTML=h;
   if(fresh){r.classList.remove('printout');void r.offsetWidth;r.classList.add('printout')}
 }
