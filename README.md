@@ -1,9 +1,9 @@
 # The Paper Time Machine
 
-Pull the lever: a slot machine spins up a random day in American history, from 1776 to today, and lands on the wildest true story from that day (outlaws, murders, heists, riots, disasters, mysteries). It prints as a "Breaking News" receipt on a thermal receipt printer.
+Pull the lever: a slot machine spins up a random day in a random American town, from 1800 to 1963, and prints the big story from that town's newspaper that day, in the paper's own words. It prints as a "Breaking News" receipt on a thermal receipt printer.
 
 ## How the spin works
-Each spin picks a random day of the year and reads Wikipedia's free "On this day" list for it. It keeps events that happened in the United States from 1776 on, scores them for how wild they are, and picks one of the top few. The reels land on that event's real date and place. The story is the event plus the opening section of its Wikipedia article, in full. Days with nothing wild get rolled again. Under "Pick your own day instead" you can choose a month and day (and a year, to get the closest wild story).
+Each spin picks a random year and opens a few random stretches of that year's newspapers from [American Stories](https://huggingface.co/datasets/dell-research-harvard/AmericanStories) (Library of Congress scans read into text), served live by Hugging Face. It skips ads, notices, poems, fiction, sports and badly scanned text, favors front-page stories and wild ones (crime, outlaws, moonshine, bears, the strange), and picks the best. The reels land on that article's real date and the paper's town. The whole article prints, with no cutoff. The text comes from old scans, so expect some typos.
 
 ## Run it on your computer
 1. Install Node.js 18 or newer from nodejs.org.
@@ -11,7 +11,7 @@ Each spin picks a random day of the year and reads Wikipedia's free "On this day
 3. Run `node bridge/server.js` and leave that window open.
 4. Open http://localhost:8787 in your browser.
 
-The page talks to Wikipedia directly, so spins work wherever it can reach the internet.
+The page asks Hugging Face for the articles directly, so spins work wherever it can reach the internet.
 
 - `index.html` is the whole app.
 - `bridge/` is the print helper. Print story always goes through it, straight to the receipt printer, with no print or save dialog. Keep it running while you print. It also serves the app to phones on your home Wi-Fi.
