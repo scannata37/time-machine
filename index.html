@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Paper Time Machine</title>
+<meta name="claude:search" content="A small web app that turns a historical date and a town into a tiny printable newspaper built from real digitized newspaper pages in the Library of Congress Chronicling America archive. You type a year, month, day and place, then shuffle the finds and print a receipt-sized edition on a thermal receipt printer. Looks like a narrow paper receipt with a newspaper masthead.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:wght@400;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#16130f);--ink:light-dark(#1b1915,#efe9dd);--soft:light-dark(#5d574c,#b9b1a2);--acc:light-dark(#a3261c,#ff7a6b);--panel:light-dark(#ffffff,#221e18);--line:light-dark(#d8d0c0,#3a342b);--pw:72mm}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--acc);color:#fff;padding:18px 16px 16px}
+header h1{font:700 clamp(30px,7vw,48px)/1.05 "Old Standard TT",Georgia,serif;margin:0 auto;max-width:1100px}
+header p{margin:6px auto 0;max-width:1100px;opacity:.9;font-size:15px}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.date{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.field{margin-bottom:14px}
+.hint{font-size:13px;color:var(--soft);margin:4px 0 0}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:52px;padding:10px 18px;border-radius:12px;border:2px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer;flex:1 1 auto}
+button.main{background:var(--ink);color:var(--bg);width:100%}
+button:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:48px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#status{min-height:24px;margin:12px 0 0;font-size:15px}
+#status.err{color:var(--acc);font-weight:600}
+#status.load::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#status.load::before{animation:none}}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px}
+.actions{display:flex;gap:10px;width:100%;flex-wrap:wrap}
+#receipt{width:var(--pw);max-width:100%;background:#fff;color:#000;padding:14px 10px 18px;font:12.5px/1.4 "IBM Plex Mono",ui-monospace,monospace;box-shadow:0 2px 0 var(--line),0 10px 30px rgba(0,0,0,.12);overflow-wrap:anywhere;--zig:linear-gradient(-45deg,transparent 6px,#fff 0) bottom left/12px 12px repeat-x}
+#receipt h2{font:700 21px/1.1 "Old Standard TT",Georgia,serif;text-align:center;margin:0 0 4px}
+#receipt .c{text-align:center}
+#receipt hr{border:0;border-top:1px dashed #000;margin:10px 0}
+#receipt hr.solid{border-top:2px solid #000}
+#receipt .kind{font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+#receipt .hl{font:700 15px/1.2 "Old Standard TT",Georgia,serif;margin:2px 0 4px}
+#receipt .meta{font-size:11px}
+#receipt .fb{border:1px solid #000;padding:6px;font-size:11.5px;margin:8px 0}
+#receipt a{color:#000}
+#receipt .src{font-size:10.5px}
+#receipt .tag{display:inline-block;border:1px solid #000;padding:0 4px;font-size:11px;font-weight:600}
+.empty{color:#555;text-align:center;padding:30px 6px}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.bridge{display:none}
+body.bridged .bridge{display:block}
+footer{max-width:1100px;margin:0 auto;padding:4px 16px 32px;font-size:13px;color:var(--soft)}
+@media print{
+  @page{size:var(--paper,80mm) auto;margin:0}
+  body{background:#fff}
+  header,footer,.card,.actions,#status,.noprint{display:none!important}
+  main{display:block;padding:0;margin:0}
+  .stage{display:block}
+  #receipt{box-shadow:none;margin:0 auto;width:var(--pw);max-width:none;padding:2mm 0 6mm}
+  #receipt a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>The Paper Time Machine</h1>
+  <p>Pick a day and a town. Get a tiny newspaper from real archive pages, ready for your receipt printer.</p>
+</header>
+<main>
+  <section class="card noprint" aria-label="Search">
+    <form id="f" novalidate>
+      <div class="field">
+        <label id="dl">Date</label>
+        <div class="date" role="group" aria-labelledby="dl">
+          <input id="yy" inputmode="numeric" autocomplete="off" placeholder="Year" aria-label="Year" maxlength="4">
+          <input id="mm" inputmode="numeric" autocomplete="off" placeholder="Month" aria-label="Month" maxlength="2">
+          <input id="dd" inputmode="numeric" autocomplete="off" placeholder="Day" aria-label="Day" maxlength="2">
+        </div>
+        <p class="hint">The archive covers roughly 1770 to 1963.</p>
+      </div>
+      <div class="field">
+        <label for="loc">Place</label>
+        <input id="loc" autocomplete="off" placeholder="Lowell, Massachusetts">
+        <p class="hint">Town and state, like "Wilmington, MA".</p>
+      </div>
+      <button class="main" id="go" type="submit">Find an edition</button>
+    </form>
+    <div id="status" role="status" aria-live="polite"></div>
+    <details id="paperbox">
+      <summary>Paper and printing</summary>
+      <div class="field">
+        <label id="pl">Roll width</label>
+        <div class="seg" role="group" aria-labelledby="pl">
+          <button type="button" id="p58" aria-pressed="false">58 mm</button>
+          <button type="button" id="p80" aria-pressed="true">80 mm</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="pw">Printable width (mm)</label>
+        <input id="pw" type="number" inputmode="decimal" min="30" max="80" step="1" value="72">
+        <p class="hint">Most 80 mm printers print 72 mm wide and 58 mm printers 48 mm. Lower this if text is cut off.</p>
+      </div>
+      <div class="row"><button type="button" id="test">Test print</button></div>
+      <div class="bridge field" style="margin-top:14px">
+        <label for="tok">Printer bridge pairing code</label>
+        <input id="tok" autocomplete="off" placeholder="From the bridge window on your computer">
+        <p class="hint">With a code, Print sends the edition straight to your printer.</p>
+      </div>
+    </details>
+  </section>
+  <section class="stage" aria-label="Edition">
+    <div id="receipt"><div class="empty">Your edition will print here.<br>Enter a date and a place to begin.</div></div>
+    <div class="actions noprint">
+      <button type="button" id="shuf" disabled>Shuffle finds</button>
+      <button type="button" id="prt" disabled>Print edition</button>
+    </div>
+  </section>
+</main>
+<footer>Finds come from <a href="https://www.loc.gov/collections/chronicling-america/">Chronicling America</a> at the Library of Congress. Excerpts are the archive's own scanned text, lightly cleaned.</footer>
+
+<script id="core">
+/* Pure logic: parsing, archive query, picking finds, receipt text. Shared with the bridge tests. */
+var PTM = (function(){
+const ST={al:'alabama',ak:'alaska',az:'arizona',ar:'arkansas',ca:'california',co:'colorado',ct:'connecticut',de:'delaware',dc:'district of columbia',fl:'florida',ga:'georgia',hi:'hawaii',id:'idaho',il:'illinois',in:'indiana',ia:'iowa',ks:'kansas',ky:'kentucky',la:'louisiana',me:'maine',md:'maryland',ma:'massachusetts',mi:'michigan',mn:'minnesota',ms:'mississippi',mo:'missouri',mt:'montana',ne:'nebraska',nv:'nevada',nh:'new hampshire',nj:'new jersey',nm:'new mexico',ny:'new york',nc:'north carolina',nd:'north dakota',oh:'ohio',ok:'oklahoma',or:'oregon',pa:'pennsylvania',ri:'rhode island',sc:'south carolina',sd:'south dakota',tn:'tennessee',tx:'texas',ut:'utah',vt:'vermont',va:'virginia',wa:'washington',wv:'west virginia',wi:'wisconsin',wy:'wyoming',pr:'puerto rico',mass:'massachusetts',conn:'connecticut'};
+const NAMES=new Set(Object.values(ST));
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const cap=s=>s.replace(/\b([a-z])/g,(m,c)=>c.toUpperCase());
+function parsePlace(s){
+  const parts=String(s||'').toLowerCase().replace(/\./g,'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!parts.length)return null;
+  let city=parts[0],state=null;
+  if(parts[1]){state=ST[parts[1]]||(NAMES.has(parts[1])?parts[1]:null)}
+  else{const m=city.match(/^(.*)\s+([a-z]{2,4})$/);if(m&&ST[m[2]]){city=m[1];state=ST[m[2]]}}
+  city=city.replace(/[^a-z' -]/g,'').trim();
+  if(!city)return null;
+  return {city,state,label:cap(city)+(state?', '+cap(state):'')};
+}
+function validDate(y,m,d){
+  y=+y;m=+m;d=+d;
+  if(!(y>=1690&&y<=1963&&m>=1&&m<=12&&d>=1&&d<=31))return null;
+  const t=new Date(Date.UTC(y,m-1,d));
+  if(t.getUTCMonth()!==m-1)return null;
+  return t.toISOString().slice(0,10);
+}
+function addDays(iso,n){const t=new Date(iso+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
+function niceDate(iso){const [y,m,d]=iso.split('-').map(Number);return MON[m-1]+' '+d+', '+y}
+/* Library of Congress loc.gov JSON API, Chronicling America collection (documented at loc.gov/apis). */
+function buildUrl(q){
+  const fa=['location_state:'+(q.state||'')];
+  if(!q.state)fa.length=0;
+  if(q.city)fa.push('location_city:'+q.city);
+  const p=['dl=page','searchType=advanced','start_date='+q.start,'end_date='+q.end,'fo=json','c='+(q.c||5),'at=results,pagination'];
+  if(fa.length)p.push('fa='+fa.map(encodeURIComponent).join('|'));
+  if(q.sp>1)p.push('sp='+q.sp);
+  return 'https://www.loc.gov/collections/chronicling-america/?'+p.join('&');
+}
+function trimRecord(r){
+  return {id:r.id,url:r.url||r.id,date:r.date,title:(r.partof_title||[])[0]||r.title||'',city:(r.location_city||[])[0]||'',state:(r.location_state||[])[0]||'',page:(r.number_page||[])[0]||'',text:(Array.isArray(r.description)?r.description.join(' '):String(r.description||''))};
+}
+function paperName(t){
+  const m=String(t).match(/^(.*?)\s*\(([^)]*)\)/);
+  const name=m?m[1]:String(t).replace(/\s*\d{4}-\d{0,4}.*$/,'');
+  return cap(name.trim()).replace(/^The /,'The ');
+}
+const COMMON=new Set('the of and to a in is was for that on with as by at from his it be he are have this an which their or but not been were they had has will one all who would there its said her she our more than out up so new no them may into two any about upon after day last over mr mrs street city'.split(' '));
+function goodWord(w){
+  if(/^\d{1,4}$/.test(w))return true;
+  if(!/^[A-Za-z][A-Za-z']{0,14}$/.test(w))return false;
+  if(/[a-z][A-Z]/.test(w))return false;
+  if(w.length>2&&!/[aeiouyAEIOUY]/.test(w))return false;
+  if(w.length===1&&!/^[aAI]$/.test(w))return false;
+  return true;
+}
+function score(words){
+  if(!words.length)return 0;
+  let g=0,c=0;for(const w of words){if(goodWord(w))g++;if(COMMON.has(w.toLowerCase()))c++}
+  return g/words.length*(c/words.length>.12?1:.85);
+}
+function common(ws){let c=0;for(const w of ws)if(COMMON.has(w.toLowerCase()))c++;return ws.length?c/ws.length:0}
+function clean(s){
+  return String(s).replace(/\b(VOL|VOLUME)\s+\w+\s+N[OD0]\s*\d+\b/gi,' ').replace(/\b\d+(ST|ND|RD|TH)\s+YEAR\s+NO\s+\d+\b/gi,' ').replace(/[_|~^*<>{}\[\]\\]/g,' ').replace(/\s+/g,' ').trim();
+}
+const KINDS=[
+  ['classified',/\b(wanted|for sale|to let|to rent|for rent|lost|found|boarders?|situations?|help wanted|rooms)\b/i],
+  ['notice',/\b(notice|hereby|probate|estate of|auction|mortgagee|commonwealth of|proposals)\b/i],
+  ['event',/\b(tonight|this evening|concert|meeting|picnic|dance|theatre|theater|excursion|lecture|fair|ball|parade|celebration|game)\b/i],
+  ['ad',/\b(cents|\$\s?\d|prices?|bargains?|sale|store|buy|goods|cure|remedy|clothing|shoes|company)\b/i]];
+const LABEL={classified:'Classified',notice:'Notice',event:'Event',ad:'Advertisement',news:'Local news'};
+function classify(t){for(const [k,re] of KINDS)if(re.test(t))return k;return 'news'}
+function extractFind(rec){
+  const text=clean(rec.text);
+  const words=text.split(' ').filter(Boolean);
+  if(words.length<25)return null;
+  // Headline: the first run of 3+ capitalised words near the top of the page, as printed above a story.
+  const isCap=w=>/^[A-Z0-9'&-]{2,}$/.test(w)&&/[A-Z]/.test(w),isLink=w=>/^(A|AN|OF|TO|IN|ON|AT|BY|FOR|AND|THE|IS|U|S)$/.test(w);
+  let headline=null,i=0;
+  for(let s=0;s<Math.min(words.length,70)&&!headline;s++){
+    if(!isCap(words[s]))continue;
+    let e=s;while(e<words.length&&e-s<14&&(isCap(words[e])||isLink(words[e])))e++;
+    const run=words.slice(s,e);
+    if(run.length>=3&&run.filter(w=>goodWord(w)||/^[A-Z]$/.test(w)).length/run.length>=.8){headline=cap(run.slice(0,10).join(' ').toLowerCase());i=e}
+    else s=e;
+  }
+  // Best readable window of the body text.
+  const body=words.slice(headline?i:0);
+  let best=null;
+  for(let s=0;s<Math.max(1,body.length-20);s+=8){const win=body.slice(s,s+38);const sc=score(win);if(win.length>=20&&(!best||sc>best.sc))best={sc,win}}
+  if(!best||best.sc<.9||common(best.win)<.15)return null;
+  let ex=best.win.join(' ');if(ex.length>240)ex=ex.slice(0,240).replace(/\s+\S*$/,'');
+  ex=ex.charAt(0).toUpperCase()+ex.slice(1)+'…';
+  if(!headline)headline=best.win.slice(0,7).join(' ')+'…';
+  const url=String(rec.url||'').replace(/^http:/,'https:');
+  if(!/^https:\/\/www\.loc\.gov\//.test(url))return null;
+  return {id:rec.id,kind:classify(headline+' '+ex),headline,excerpt:ex,paper:paperName(rec.title),place:cap([rec.city,rec.state].filter(Boolean).join(', ')),date:rec.date,url,page:+rec.page||null,score:best.sc};
+}
+function shuffle(a,rnd){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor((rnd||Math.random)()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pickEdition(pool,prev,n,rnd){
+  n=n||3;prev=new Set(prev||[]);
+  let cands=shuffle(pool,rnd);
+  if(pool.length>n)cands.sort((a,b)=>(prev.has(a.id)?1:0)-(prev.has(b.id)?1:0));
+  const out=[],kinds=new Set();
+  for(const f of cands)if(out.length<n&&!kinds.has(f.kind)){out.push(f);kinds.add(f.kind)}
+  for(const f of cands)if(out.length<n&&!out.includes(f))out.push(f);
+  return out;
+}
+function wrap(s,w){const out=[];let line='';for(const word of String(s).split(/\s+/)){if(!word)continue;let wd=word;while(wd.length>w){if(line){out.push(line);line=''}out.push(wd.slice(0,w));wd=wd.slice(w)}if(!line)line=wd;else if(line.length+1+wd.length<=w)line+=' '+wd;else{out.push(line);line=wd}}if(line)out.push(line);return out}
+function center(s,w){return wrap(s,w).map(l=>' '.repeat(Math.max(0,Math.floor((w-l.length)/2)))+l)}
+/* Plain text receipt lines, used for the PDF and for the printer bridge. */
+function receiptLines(ed,w){
+  const L=[],rule='='.repeat(w),dash='-'.repeat(w);
+  L.push(...center('THE PAPER TIME MACHINE',w));
+  if(ed.sample)L.push(...center('*** SAMPLE EDITION ***',w));
+  L.push(...center(ed.when+' · '+ed.where,w),rule);
+  if(ed.fallback)L.push(...wrap('NOTE: '+ed.fallback,w),dash);
+  ed.finds.forEach((f,k)=>{
+    L.push((k+1)+'. '+LABEL[f.kind].toUpperCase());
+    L.push(...wrap(f.headline.toUpperCase(),w));
+    L.push(...wrap(f.excerpt,w));
+    L.push(...wrap(f.paper+(f.page?', p. '+f.page:''),w),...wrap(f.place+' · '+niceDate(f.date),w),dash);
+  });
+  L.push('SOURCES');
+  ed.finds.forEach((f,k)=>L.push(...wrap('['+(k+1)+'] '+f.url.replace(/^https:\/\/(www\.)?/,''),w)));
+  L.push(...wrap('Library of Congress, Chronicling America',w),'',...center('~ fin ~',w),'','');
+  return L;
+}
+function testLines(w,paper,pw){
+  const ruler=Array.from({length:w},(_,i)=>(i+1)%10===0?String((i+1)/10%10):((i+1)%5===0?'+':'.')).join('');
+  return ['TEST PRINT',paper+' mm roll, '+pw+' mm printable',w+' characters per line',ruler,'<'+'-'.repeat(Math.max(0,w-2))+'>',...wrap('The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow.',w),'If the arrows or ruler are cut','off, lower the printable width.','','',''];
+}
+return {parsePlace,validDate,addDays,niceDate,buildUrl,trimRecord,extractFind,pickEdition,receiptLines,testLines,wrap,LABEL,paperName,classify};
+})();
+if(typeof module!=='undefined')module.exports=PTM;
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={paper:80,pw:72,pool:[],edition:null,busy:false,mode:'artifact',prev:[]};
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function status(msg,cls){const el=$('status');el.textContent=msg||'';el.className=cls||''}
+function setPaper(p,keepPw){
+  S.paper=p;$('p58').setAttribute('aria-pressed',p===58);$('p80').setAttribute('aria-pressed',p===80);
+  if(!keepPw){S.pw=p===58?48:72;$('pw').value=S.pw}
+  applyWidth();store.set('ptm:paper',{paper:S.paper,pw:S.pw});
+}
+function applyWidth(){document.documentElement.style.setProperty('--pw',S.pw+'mm');document.documentElement.style.setProperty('--paper',S.paper+'mm')}
+const cpl=()=>Math.max(20,Math.floor(S.pw/1.6));
+
+/* ---------- archive access ---------- */
+let mcp=null,mcpTried=false;
+async function getMcp(){
+  if(mcpTried)return mcp;mcpTried=true;
+  try{mcp=window.claude&&window.claude.use?await window.claude.use('mcp'):null}catch(e){mcp=null}
+  return mcp;
+}
+function parsePayload(res){
+  let p=res&&(res.payload!==undefined?res.payload:res);
+  if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}
+  if(p&&p.preview)throw new Error('too-large');
+  let raw=p&&(p.rawHtml||p.json||p.markdown);
+  if(!raw&&res&&Array.isArray(res.content)){for(const c of res.content){if(c.type==='text'){try{const o=JSON.parse(c.text);raw=o.rawHtml||raw}catch(e){}}}}
+  if(typeof raw==='string'){raw=raw.trim();if(raw.startsWith('<'))raw=raw.replace(/^[\s\S]*?(\{)/,'$1').replace(/\}[^}]*$/,'}');return JSON.parse(raw)}
+  if(raw&&typeof raw==='object')return raw;
+  throw new Error('bad-reply');
+}
+async function fetchArchive(q){
+  const url=PTM.buildUrl(q),key='ptm:q:'+url,hit=store.get(key);
+  if(hit&&Date.now()-hit.t<7*864e5)return hit.r;
+  let data;
+  if(S.mode==='bridge'){
+    const r=await fetch('/api/search?u='+encodeURIComponent(url));
+    if(!r.ok)throw new Error('archive-'+r.status);
+    data=await r.json();
+  }else{
+    const m=await getMcp();
+    if(!m)throw new Error('no-connector');
+    const res=await m.callTool('Firecrawl','firecrawl_scrape',{url,formats:['rawHtml'],maxAge:604800000,objective:'Find digitized historical newspaper pages for one date and town to print a small keepsake newspaper.'});
+    try{data=parsePayload(res)}
+    catch(err){
+      if(err.message!=='too-large'||q.c===3)throw err;
+      return fetchArchive(Object.assign({},q,{c:3}));
+    }
+  }
+  if(!data||!Array.isArray(data.results))throw new Error('bad-reply');
+  const recs=data.results.map(PTM.trimRecord);
+  store.set(key,{t:Date.now(),r:recs});
+  return recs;
+}
+
+/* ---------- search with fallbacks ---------- */
+async function find(e){
+  e&&e.preventDefault();
+  if(S.busy)return;
+  const iso=PTM.validDate($('yy').value,$('mm').value,$('dd').value);
+  if(!iso)return status('That date does not look right. Use a year from 1770 to 1963, a month 1 to 12 and a real day.','err');
+  const place=PTM.parsePlace($('loc').value);
+  if(!place)return status('Type a town, like "Lowell, Massachusetts".','err');
+  S.busy=true;lock();
+  const steps=[
+    {q:{city:place.city,state:place.state,start:iso,end:iso},note:null},
+    {q:{city:place.city,state:place.state,start:PTM.addDays(iso,-7),end:PTM.addDays(iso,7)},note:'Nothing usable from '+place.label+' on that exact day, so this edition uses pages from within 7 days. Each find keeps its real date.'},
+  ];
+  if(place.state)steps.push({q:{city:null,state:place.state,start:PTM.addDays(iso,-7),end:PTM.addDays(iso,7)},note:'The archive has no usable pages from '+place.label+' near that date, so this edition uses other towns in '+place.label.split(', ')[1]+' within 7 days. Each find keeps its real place and date.'});
+  const pool=new Map();let note=null,errs=0,lastErr=null;
+  for(let i=0;i<steps.length;i++){
+    status(i===0?'Searching the archive for '+place.label+'…':i===1?'Looking a week either side…':'Trying nearby towns…','load');
+    try{
+      const recs=await fetchArchive(steps[i].q);
+      for(const r of recs){if(pool.has(r.id))continue;const f=PTM.extractFind(r);if(f){f.step=i;pool.set(r.id,f)}}
+    }catch(err){errs++;lastErr=err;console.warn(err)}
+    if(pool.size){const fromStep=[...pool.values()].filter(f=>f.step===i).length;if(pool.size>=3||i===steps.length-1){note=[...pool.values()].every(f=>f.step>0)?steps[[...pool.values()].reduce((a,f)=>Math.min(a,f.step),9)].note:null;break}}
+    if(lastErr&&/no-connector/.test(lastErr.message))break;
+  }
+  S.busy=false;
+  if(!pool.size){
+    S.pool=[];S.edition=null;lock();
+    if(errs&&lastErr){
+      const m=lastErr.message;
+      status(m==='no-connector'?'Live search needs the Firecrawl connector, which this page could not reach. You can still try the sample edition or a test print.':m==='too-large'?'The archive sent back more than this page can take. Try again in a minute.':'The archive did not answer just now. Check your connection and try again.','err');
+      showSampleOffer();
+    }else{
+      status('No readable pages for '+place.label+' near '+PTM.niceDate(iso)+'. The archive has many gaps. Try another year or a bigger nearby city.','err');
+      renderEmpty('No finds for this date and place.');
+    }
+    return;
+  }
+  S.pool=[...pool.values()];S.prev=[];
+  S.edition={when:PTM.niceDate(iso),where:place.label,fallback:note,finds:PTM.pickEdition(S.pool,[],3)};
+  S.prev=S.edition.finds.map(f=>f.id);
+  status(S.pool.length+' readable find'+(S.pool.length>1?'s':'')+' in the archive'+(S.pool.length<3?'. This edition is shorter than usual.':'.'));
+  render();lock();
+}
+function shuffleFinds(){
+  if(!S.edition||S.pool.length<=S.edition.finds.length)return;
+  S.edition.finds=PTM.pickEdition(S.pool,S.prev,3);S.prev=S.edition.finds.map(f=>f.id);render();
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  const ed=S.edition;
+  let h='<h2>The Paper Time Machine</h2>'+(ed.sample?'<p class="c"><span class="tag">SAMPLE EDITION</span></p>':'')+'<p class="c">'+esc(ed.when)+' · '+esc(ed.where)+'</p><hr class="solid">';
+  if(ed.fallback)h+='<div class="fb">'+esc(ed.fallback)+'</div>';
+  ed.finds.forEach((f,k)=>{
+    h+='<div class="kind">'+(k+1)+'. '+esc(PTM.LABEL[f.kind])+'</div><div class="hl">'+esc(f.headline)+'</div><div>'+esc(f.excerpt)+'</div><div class="meta">'+esc(f.paper)+(f.page?', p. '+f.page:'')+'<br>'+esc(f.place)+' · '+esc(PTM.niceDate(f.date))+'<br>'+(f.url.startsWith('https://')?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener">View the page ['+(k+1)+']</a>':'')+'</div><hr>';
+  });
+  h+='<div class="src"><b>Sources</b><br>'+ed.finds.map((f,k)=>'['+(k+1)+'] '+esc(f.url.replace(/^https:\/\/(www\.)?/,''))).join('<br>')+'<br>Library of Congress, Chronicling America</div><p class="c">~ fin ~</p>';
+  $('receipt').innerHTML=h;
+}
+function renderEmpty(msg){$('receipt').innerHTML='<div class="empty">'+esc(msg)+'</div>'}
+function showSampleOffer(){
+  $('receipt').innerHTML='<div class="empty">Live finds are not available right now.<br><br><button type="button" id="smp">Show a sample edition</button></div>';
+  $('smp').onclick=()=>{S.pool=SAMPLE;S.edition={sample:true,when:'July 4, 1900',where:'Sampletown, Massachusetts',fallback:null,finds:SAMPLE.slice(0,3)};render();lock()};
+}
+const SAMPLE=[
+  {id:'s1',kind:'event',headline:'Sample: Band Concert On The Common',excerpt:'Sample text, not from the archive. The city band will give an open air concert this evening at eight o\'clock…',paper:'Sample Gazette',place:'Sampletown, Massachusetts',date:'1900-07-04',url:'https://www.loc.gov/collections/chronicling-america/',page:2},
+  {id:'s2',kind:'classified',headline:'Sample: Wanted, A Bicycle',excerpt:'Sample text, not from the archive. Wanted, a second hand safety bicycle in good order. Apply at this office…',paper:'Sample Gazette',place:'Sampletown, Massachusetts',date:'1900-07-04',url:'https://www.loc.gov/collections/chronicling-america/',page:6},
+  {id:'s3',kind:'ad',headline:'Sample: Straw Hats Reduced',excerpt:'Sample text, not from the archive. Fine straw hats now 49 cents at the corner store while they last…',paper:'Sample Gazette',place:'Sampletown, Massachusetts',date:'1900-07-04',url:'https://www.loc.gov/collections/chronicling-america/',page:3}];
+function lock(){
+  $('go').disabled=S.busy;$('test').disabled=S.busy;
+  $('shuf').disabled=S.busy||!S.edition||S.pool.length<=S.edition.finds.length;
+  $('prt').disabled=S.busy||!S.edition;
+}
+
+/* ---------- printing ---------- */
+let jspdfP=null;
+function loadJsPdf(){
+  if(window.jspdf)return Promise.resolve();
+  return jspdfP||(jspdfP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>{jspdfP=null;no(new Error('pdf-lib'))};document.head.appendChild(s)}));
+}
+async function pdfOf(lines,name){
+  await loadJsPdf();
+  // Courier glyphs are 0.6 em wide; size the font so cpl() characters fill the printable width.
+  const size=(S.pw/cpl())/(0.6*0.3528),lh=size*1.3*0.3528,margin=(S.paper-S.pw)/2,h=Math.max(40,lines.length*lh+12);
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:[S.paper,h],orientation:'portrait'});
+  doc.setFont('courier','normal');doc.setFontSize(size);
+  lines.forEach((l,i)=>doc.text(l.replace(/·/g,'-').replace(/…/g,'.').replace(/[^\x20-\x7E]/g,''),margin,6+i*lh));
+  return doc.output('blob');
+}
+let printing=false;
+async function doPrint(lines,label){
+  if(printing)return;printing=true;$('prt').disabled=$('test').disabled=true;
+  try{
+    const tok=($('tok').value||'').trim();
+    if(S.mode==='bridge'&&tok){
+      status('Sending to the printer…','load');
+      const job=label+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      const r=await fetch('/api/print',{method:'POST',headers:{'Content-Type':'application/json','X-Pair-Token':tok},body:JSON.stringify({job,lines})});
+      const j=await r.json().catch(()=>({}));
+      if(r.status===401)return status('The pairing code does not match the one in the bridge window.','err');
+      if(!r.ok)return status('The printer bridge could not print: '+(j.error||('error '+r.status))+'. Check the printer is on and has paper.','err');
+      return status('Sent to the printer queue. Check the printer for your receipt.');
+    }
+    if(!framed){status('Opening the print dialog. Choose your Rongta printer.');setTimeout(()=>window.print(),50);return}
+    status('Making a receipt PDF…','load');
+    let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){}
+    if(!dl)return status('This view cannot save files. Open the page on your computer to print.','err');
+    const blob=await pdfOf(lines);
+    await dl.save({filename:'paper-time-machine-'+label+'-'+S.paper+'mm.pdf',data:blob});
+    status('Saved a '+S.paper+' mm receipt PDF. Open it and print to your Rongta at 100% (actual size).');
+  }catch(e){status(e.message==='pdf-lib'?'Could not load the PDF maker. Check your connection and try again.':'Printing did not start: '+(e&&e.message||'unknown error')+'.','err')}
+  finally{printing=false;lock()}
+}
+function printEdition(){if(S.edition){renderTestOff();doPrint(PTM.receiptLines(S.edition,cpl()),'edition')}}
+let testing=false;
+function renderTestOff(){if(testing){testing=false;S.edition?render():renderEmpty('Your edition will print here.')}}
+function testPrint(){
+  const lines=PTM.testLines(cpl(),S.paper,S.pw);
+  testing=true;
+  $('receipt').innerHTML='<pre style="margin:0;white-space:pre-wrap;font:inherit">'+esc(lines.join('\n'))+'</pre>';
+  if(!framed&&!(S.mode==='bridge'&&$('tok').value.trim())){status('Opening the print dialog for a test receipt.');setTimeout(()=>{window.print();},50);return}
+  doPrint(lines,'test');
+}
+
+/* ---------- wiring ---------- */
+$('f').addEventListener('submit',e=>{renderTestOff();find(e)});
+$('shuf').onclick=()=>{renderTestOff();shuffleFinds()};
+$('prt').onclick=printEdition;
+$('test').onclick=testPrint;
+$('p58').onclick=()=>setPaper(58);$('p80').onclick=()=>setPaper(80);
+$('pw').addEventListener('change',()=>{const v=Math.min(S.paper,Math.max(30,+$('pw').value||0));S.pw=v;$('pw').value=v;applyWidth();store.set('ptm:paper',{paper:S.paper,pw:S.pw})});
+$('tok').addEventListener('change',()=>store.set('ptm:tok',$('tok').value.trim()));
+for(const id of['yy','mm','dd'])$(id).addEventListener('input',e=>{const el=e.target;el.value=el.value.replace(/\D/g,'');if(el.value.length>=el.maxLength){const nx={yy:'mm',mm:'dd'}[id];if(nx)$(nx).focus()}});
+window.addEventListener('afterprint',renderTestOff);
+const saved=store.get('ptm:paper');if(saved&&(saved.paper===58||saved.paper===80)){S.paper=saved.paper;S.pw=saved.pw||S.pw;$('pw').value=S.pw;setPaper(S.paper,true)}else applyWidth();
+const tk=store.get('ptm:tok');if(tk)$('tok').value=tk;
+if(!framed&&/^https?:$/.test(location.protocol)){fetch('/api/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.app==='paper-time-machine'){S.mode='bridge';document.body.classList.add('bridged')}}).catch(()=>{})}
+lock();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#yy,#mm,#dd,#loc,#pw').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
