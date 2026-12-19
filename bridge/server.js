@@ -75,8 +75,19 @@ function printSystem(lines) {
       execFile('powershell.exe', ['-NoProfile', '-Command', ps], { env: { ...process.env, PTM_FILE: file, PTM_PRINTER: cfg.printer }, timeout: 20000 }, done);
     } else {
       if (!cfg.printer) return no(new Error('no receipt printer found. Plug in the Rongta, add it in System Settings > Printers & Scanners, then restart the bridge (or set PRINTER_NAME in bridge/.env)'));
+      // First choice: receipt-printer commands sent raw. Some Mac printer setups refuse raw jobs;
+      // then the same text goes through the Mac's printer driver as plain text instead.
       fs.writeFileSync(file, escpos(lines));
-      execFile('lp', ['-d', cfg.printer, '-o', 'raw', file], { timeout: 20000 }, (err, out, errOut) => done(err && new Error(String(errOut || err.message).trim())));
+      execFile('lp', ['-d', cfg.printer, '-o', 'raw', file], { timeout: 20000 }, (err, out, errOut) => {
+        if (!err) return done();
+        console.log('  Raw print refused (' + String(errOut || err.message).trim() + '), trying plain text through the driver.');
+        const txt = file.replace(/\.bin$/, '.txt');
+        fs.writeFileSync(txt, lines.map(toAscii).join('\n') + '\n\n\n\n');
+        execFile('lp', ['-d', cfg.printer, '-o', 'cpi=17', '-o', 'lpi=7', '-o', 'page-left=0', '-o', 'page-right=0', '-o', 'page-top=0', '-o', 'page-bottom=0', txt], { timeout: 20000 }, (err2, o2, e2) => {
+          setTimeout(() => fs.unlink(txt, () => {}), 60000);
+          done(err2 && new Error(String(e2 || err2.message).trim()));
+        });
+      });
     }
   });
 }
@@ -104,7 +115,7 @@ http.createServer(async (req, res) => {
       return send(res, 200, { app: 'paper-time-machine', printMode: cfg.mode, cut: cfg.cut, printer: cfg.mode === 'escpos-tcp' ? (cfg.host || null) : (cfg.printer || null), sameComputer: isSameComputer(req.socket.remoteAddress) });
     if (req.method === 'POST' && url.pathname === '/api/print') {
       // This computer can print without the pairing code; phones on the Wi-Fi need it.
-      if (!isSameComputer(req.socket.remoteAddress) && req.headers['x-pair-token'] !== cfg.token) return send(res, 401, { error: 'wrong pairing code' });
+      if (!isSameComputer(req.socket.remoteAddress) && req.headers['x-pair-token'] !== cfg.token) { console.log('  Print refused: wrong pairing code from ' + req.socket.remoteAddress); return send(res, 401, { error: 'wrong pairing code' }); }
       if (cfg.mode === 'off') return send(res, 503, { error: 'direct printing is turned off in .env' });
       const body = JSON.parse(await readBody(req, 400000));
       if (!body.job || !Array.isArray(body.lines) || body.lines.length > 3000) return send(res, 400, { error: 'bad print job' });
@@ -114,7 +125,8 @@ http.createServer(async (req, res) => {
       recent.set(body.job, now);
       try {
         await (cfg.mode === 'escpos-tcp' ? printEscposTcp(body.lines) : printSystem(body.lines));
-      } catch (e) { recent.delete(body.job); return send(res, 502, { error: e.message }); }
+      } catch (e) { recent.delete(body.job); console.log(new Date().toLocaleTimeString() + '  Print FAILED: ' + e.message); return send(res, 502, { error: e.message }); }
+      console.log(new Date().toLocaleTimeString() + '  Sent ' + body.lines.length + ' lines to ' + (cfg.mode === 'escpos-tcp' ? cfg.host : cfg.printer));
       // Neither path can confirm the paper came out, so we only say it was queued.
       return send(res, 200, { status: 'queued' });
     }
