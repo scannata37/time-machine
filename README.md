@@ -13,8 +13,8 @@ Each spin picks a random day of the year and reads Wikipedia's free "On this day
 
 The page talks to Wikipedia directly, so spins work wherever it can reach the internet.
 
-- `index.html` is the whole app. On claude.ai it saves a receipt-sized PDF to print.
-- `bridge/` is the optional desktop helper for printing straight from your phone (Path B). It serves the same app on your home Wi-Fi and sends jobs to the printer.
+- `index.html` is the whole app.
+- `bridge/` is the print helper. Print story always goes through it, straight to the receipt printer, with no print or save dialog. Keep it running while you print. It also serves the app to phones on your home Wi-Fi.
 
 ## Print to a Rongta on a Mac (USB)
 1. Plug the Rongta into the Mac with USB and turn it on.

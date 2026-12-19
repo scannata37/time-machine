@@ -514,53 +514,49 @@ function lock(){
 }
 
 /* ---------- printing ---------- */
-let jspdfP=null;
-function loadJsPdf(){
-  if(window.jspdf)return Promise.resolve();
-  return jspdfP||(jspdfP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=()=>{jspdfP=null;no(new Error('pdf-lib'))};document.head.appendChild(s)}));
+// Printing always goes through the bridge running on the computer the Rongta is plugged into.
+// It is found at this page's own address, or at localhost:8787 when the page was opened as a file.
+let bridgeBase=null;
+async function findBridge(){
+  const tries=[];
+  if(/^https?:$/.test(location.protocol)&&!framed)tries.push('');
+  tries.push('http://localhost:8787');
+  for(const base of tries){
+    try{
+      const r=await fetch(base+'/api/health',{cache:'no-store'});const j=r.ok?await r.json():null;
+      if(j&&j.app==='paper-time-machine'){bridgeBase=base;S.mode='bridge';S.printer=j.printer||null;S.sameComputer=!!j.sameComputer;document.body.classList.add('bridged');return true}
+    }catch(e){}
+  }
+  bridgeBase=null;return false;
 }
-async function pdfOf(lines){
-  await loadJsPdf();
-  // Courier glyphs are 0.6 em wide; size the font so cpl() characters fill the printable width.
-  const size=(S.pw/cpl())/(0.6*0.3528),lh=size*1.3*0.3528,margin=(S.paper-S.pw)/2,h=Math.max(40,lines.length*lh+12);
-  const doc=new window.jspdf.jsPDF({unit:'mm',format:[S.paper,h],orientation:'portrait'});
-  doc.setFont('courier','normal');doc.setFontSize(size);
-  lines.forEach((l,i)=>doc.text(l.replace(/·/g,'-').replace(/…/g,'.').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\x7E]/g,''),margin,6+i*lh));
-  return doc.output('blob');
-}
+const NO_BRIDGE='The printer bridge is not running. In Terminal, in the time-machine folder, run: node bridge/server.js  then press Print again.';
 let printing=false;
 async function doPrint(lines,label){
   if(printing)return;printing=true;$('prt').disabled=$('test').disabled=true;
   try{
+    status('Finding the printer…','load');
+    if(!await findBridge())return status(NO_BRIDGE,'err');
     const tok=($('tok').value||'').trim();
-    if(S.mode==='bridge'&&(tok||(S.sameComputer&&S.printer))){
-      status('Sending to '+(S.printer||'the printer')+'…','load');
-      const job=label+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      const h={'Content-Type':'application/json'};if(tok)h['X-Pair-Token']=tok;
-      const r=await fetch('/api/print',{method:'POST',headers:h,body:JSON.stringify({job,lines})});
-      const j=await r.json().catch(()=>({}));
-      if(r.status===401)return status('The pairing code does not match the one in the bridge window.','err');
-      if(!r.ok)return status('The printer bridge could not print: '+(j.error||('error '+r.status))+'. Check the printer is on and has paper.','err');
-      return status('Sent to '+(S.printer||'the printer')+'. Your receipt should be printing.');
-    }
-    if(!framed){status('Opening the print dialog. Choose your Rongta printer.');setTimeout(()=>window.print(),50);return}
-    status('Making a receipt PDF…','load');
-    let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){}
-    if(!dl)return status('This view cannot save files. Open the page on your computer to print.','err');
-    const blob=await pdfOf(lines);
-    await dl.save({filename:'paper-time-machine-'+label+'-'+S.paper+'mm.pdf',data:blob});
-    status('Saved a '+S.paper+' mm receipt PDF. Open it and print to your Rongta at 100% (actual size).');
-  }catch(e){status(e.message==='pdf-lib'?'Could not load the PDF maker. Check your connection and try again.':'Printing did not start: '+(e&&e.message||'unknown error')+'.','err')}
+    if(!S.sameComputer&&!tok)return status('On a phone, enter the pairing code from the bridge window under "Paper and printing" first.','err');
+    if(S.sameComputer&&!S.printer)return status('The bridge cannot find the receipt printer. Make sure the Rongta is on and plugged in, then restart the bridge.','err');
+    status('Printing on '+(S.printer||'the receipt printer')+'…','load');
+    const job=label+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const h={'Content-Type':'application/json'};if(tok)h['X-Pair-Token']=tok;
+    const r=await fetch(bridgeBase+'/api/print',{method:'POST',headers:h,body:JSON.stringify({job,lines})});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401)return status('The pairing code does not match the one in the bridge window.','err');
+    if(!r.ok)return status('The printer did not take the job: '+(j.error||('error '+r.status))+'. Check the Rongta is on and has paper.','err');
+    status('Printing on '+(S.printer||'the receipt printer')+'.');
+  }catch(e){status('Printing did not start: '+(e&&e.message||'unknown error')+'.','err')}
   finally{printing=false;lock()}
 }
-function printEdition(){if(S.edition){renderTestOff();doPrint(PTM.receiptLines(S.edition,cpl()),'edition')}}
+function printEdition(){if(S.edition){renderTestOff();doPrint(PTM.receiptLines(S.edition,cpl()),'story')}}
 let testing=false;
 function renderTestOff(){if(testing){testing=false;S.edition?render():renderEmpty('Your story will print here.')}}
 function testPrint(){
   const lines=PTM.testLines(cpl(),S.paper,S.pw);
   testing=true;
   $('receipt').innerHTML='<pre style="margin:0;white-space:pre-wrap;font:inherit">'+esc(lines.join('\n'))+'</pre>';
-  if(!framed&&!(S.mode==='bridge'&&($('tok').value.trim()||(S.sameComputer&&S.printer)))){status('Opening the print dialog for a test receipt.');setTimeout(()=>{window.print();},50);return}
   doPrint(lines,'test');
 }
 
@@ -573,10 +569,9 @@ $('p58').onclick=()=>setPaper(58);$('p80').onclick=()=>setPaper(80);
 $('pw').addEventListener('change',()=>{const v=Math.min(S.paper,Math.max(30,+$('pw').value||0));S.pw=v;$('pw').value=v;applyWidth();store.set('ptm:paper',{paper:S.paper,pw:S.pw})});
 $('tok').addEventListener('change',()=>store.set('ptm:tok',$('tok').value.trim()));
 for(const id of['yy','mm','dd'])$(id).addEventListener('input',e=>{const el=e.target;el.value=el.value.replace(/\D/g,'');if(el.value.length>=el.maxLength){const nx={yy:'mm',mm:'dd'}[id];if(nx)$(nx).focus()}});
-window.addEventListener('afterprint',renderTestOff);
 const saved=store.get('ptm:paper');if(saved&&(saved.paper===58||saved.paper===80)){S.paper=saved.paper;S.pw=saved.pw||S.pw;$('pw').value=S.pw;setPaper(S.paper,true)}else applyWidth();
 const tk=store.get('ptm:tok');if(tk)$('tok').value=tk;
-if(!framed&&/^https?:$/.test(location.protocol)){fetch('/api/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.app==='paper-time-machine'){S.mode='bridge';S.printer=j.printer||null;S.sameComputer=!!j.sameComputer;document.body.classList.add('bridged');if(S.sameComputer&&!S.printer)status('No receipt printer found. Plug in the Rongta, add it in System Settings > Printers & Scanners, then restart the bridge.','err')}}).catch(()=>{})}
+findBridge().then(ok=>{if(ok&&S.sameComputer&&!S.printer)status('The bridge cannot find the receipt printer. Make sure the Rongta is on and plugged in, then restart the bridge.','err')});
 lock();
 }
 </script>

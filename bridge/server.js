@@ -108,6 +108,13 @@ const isSameComputer = addr => { addr = String(addr || '').replace(/^::ffff:/, '
 http.createServer(async (req, res) => {
   if (!isLocal(req.socket.remoteAddress)) return send(res, 403, { error: 'local network only' });
   const url = new URL(req.url, 'http://x');
+  // Let the page print even when it was opened as a file (its origin is then "null").
+  if (req.headers.origin === 'null') {
+    res.setHeader('Access-Control-Allow-Origin', 'null');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Pair-Token');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  }
   try {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html'))
       return send(res, 200, fs.readFileSync(PAGE), 'text/html; charset=utf-8');
