@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Paper Time Machine</title>
-<meta name="claude:search" content="A small web app that turns a historical date and a town into a tiny printable newspaper built from real digitized newspaper pages in the Library of Congress Chronicling America archive. You type a year, month, day and place, then shuffle the finds and print a receipt-sized edition on a thermal receipt printer. Looks like a narrow paper receipt with a newspaper masthead.">
+<meta name="claude:search" content="A small web app that turns a historical date and a town into a tiny printable newspaper built from real digitized newspaper pages in the Library of Congress Chronicling America archive. A slot machine spins a random date from 1776 to 1963 and a random American town, then you shuffle the finds and print a receipt-sized edition on a thermal receipt printer. Looks like a narrow paper receipt with a newspaper masthead.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Old+Standard+TT:wght@400;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -56,6 +56,46 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .bridge{display:none}
 body.bridged .bridge{display:block}
 footer{max-width:1100px;margin:0 auto;padding:4px 16px 32px;font-size:13px;color:var(--soft)}
+/* ---------- slot machine ---------- */
+.machine{position:relative;background:linear-gradient(160deg,#8c1a13,#4a0b08 70%);border:3px solid #d9a441;border-radius:22px;padding:12px 52px 16px 14px;box-shadow:inset 0 0 0 2px #2a0503,0 10px 28px rgba(0,0,0,.28);color:#fff}
+.marquee{text-align:center;font:700 clamp(20px,4.6vw,26px)/1.1 "Old Standard TT",Georgia,serif;letter-spacing:.1em;color:#ffd77a;text-shadow:0 0 10px rgba(255,190,70,.7);margin:2px 0 8px;min-height:1.1em}
+.bulbs{display:flex;justify-content:space-between;padding:0 2px;margin:0 0 10px}
+.bulbs i{width:9px;height:9px;border-radius:50%;background:#ffcf5a;box-shadow:0 0 6px #ffcf5a;opacity:.3;animation:chase 1.5s infinite}
+.bulbs i:nth-child(3n+2){animation-delay:.5s}.bulbs i:nth-child(3n){animation-delay:1s}
+@keyframes chase{0%,32%{opacity:1}33%,100%{opacity:.3}}
+.machine.spinning .bulbs i{animation-duration:.42s}
+.machine.spinning .bulbs i:nth-child(3n+2){animation-delay:.14s}.machine.spinning .bulbs i:nth-child(3n){animation-delay:.28s}
+.machine.jackpot .bulbs i{animation:flash .3s steps(2,jump-none) infinite;animation-delay:0s!important}
+.machine.jackpot .marquee{animation:pop .5s ease-out}
+@keyframes flash{from{opacity:1;background:#fff}to{opacity:.25}}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.reels{display:grid;grid-template-columns:1fr .8fr 1.15fr;gap:8px;background:#1a0302;padding:8px;border-radius:12px;box-shadow:inset 0 2px 8px rgba(0,0,0,.6)}
+.reel.place{grid-column:1/-1}
+.rlabel{font:600 11px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:#ffd77a;text-align:center;margin:0 0 4px}
+.win{height:64px;overflow:hidden;background:#fbf6ea;border-radius:8px;position:relative}
+.win::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.38),transparent 28%,transparent 72%,rgba(0,0,0,.38));box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.win::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:rgba(163,38,28,.35);z-index:1;pointer-events:none}
+.strip{will-change:transform}
+.item{height:64px;display:flex;align-items:center;justify-content:center;font:700 30px/1 "Old Standard TT",Georgia,serif;color:#1b1915;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.place .item{font-size:clamp(20px,5vw,26px)}
+.reel.spin .strip{animation:roll var(--rs,.5s) linear infinite;filter:blur(1.4px)}
+@keyframes roll{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.reel.landed .win{animation:land .6s ease-out}
+@keyframes land{0%{box-shadow:0 0 0 3px #ffd77a,0 0 18px #ffd77a}100%{box-shadow:0 0 0 0 transparent}}
+button.spin{display:block;margin:14px 0 0;width:100%;min-height:62px;font:700 26px/1 "Old Standard TT",Georgia,serif;letter-spacing:.16em;background:radial-gradient(circle at 50% 35%,#ffe9a3,#e0a32e 70%);color:#4a0b08;border:3px solid #fff3c4;border-radius:999px;box-shadow:0 6px 0 #8a5a12,0 10px 20px rgba(0,0,0,.35);transition:transform .08s,box-shadow .08s}
+button.spin:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #8a5a12,0 4px 10px rgba(0,0,0,.35)}
+button.spin:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.lever{position:absolute;right:10px;top:70px;width:30px;height:150px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lever .base{position:absolute;bottom:0;left:3px;width:24px;height:34px;border-radius:6px;background:linear-gradient(90deg,#777,#ddd,#888);box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.lever .arm{position:absolute;left:11px;bottom:20px;width:8px;height:110px;border-radius:4px;background:linear-gradient(90deg,#999,#f4f4f4,#999);transform-origin:50% 100%;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.lever .arm::before{content:"";position:absolute;left:-9px;top:-22px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7a,#c0180c 60%,#6a0603);box-shadow:0 3px 6px rgba(0,0,0,.5)}
+.lever.pull .arm{transform:scaleY(-.55);transition:transform .18s ease-in}
+@media(max-width:380px){.machine{padding-right:14px}.lever{display:none}}
+#receipt.printout{animation:printout 1.1s cubic-bezier(.2,.7,.3,1)}
+@keyframes printout{from{clip-path:inset(0 0 100% 0);transform:translateY(-14px)}to{clip-path:inset(0 0 0 0);transform:none}}
+#receipt .hl.lead{font-size:19px;margin:4px 0 6px}
+#receipt .paper{font-style:italic;font-size:12px;margin:0 0 4px}
+@media(prefers-reduced-motion:reduce){.reel.spin .strip{animation:none;filter:none;opacity:.5}.bulbs i,.machine.jackpot .bulbs i{animation:none;opacity:.8}.machine.jackpot .marquee,#receipt.printout,.reel.landed .win{animation:none}.lever .arm{transition:none}}
 @media print{
   @page{size:var(--paper,80mm) auto;margin:0}
   body{background:#fff}
@@ -70,10 +110,26 @@ footer{max-width:1100px;margin:0 auto;padding:4px 16px 32px;font-size:13px;color
 <body>
 <header>
   <h1>The Paper Time Machine</h1>
-  <p>Pick a day and a town. Get a tiny newspaper from real archive pages, ready for your receipt printer.</p>
+  <p>Spin for a random day and a random American town. Get its front page from real archive pages, ready for your receipt printer.</p>
 </header>
 <main>
-  <section class="card noprint" aria-label="Search">
+  <section class="card noprint" aria-label="Spin for an edition">
+    <div class="machine" id="machine">
+      <div class="bulbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="marquee" id="marq">Spin the Past</div>
+      <div class="reels" role="group" aria-label="Result">
+        <div class="reel" id="r-mon"><div class="rlabel">Month</div><div class="win"><div class="strip"><div class="item">?</div></div></div></div>
+        <div class="reel" id="r-day" style="--rs:.42s"><div class="rlabel">Day</div><div class="win"><div class="strip"><div class="item">?</div></div></div></div>
+        <div class="reel" id="r-yr" style="--rs:.56s"><div class="rlabel">Year</div><div class="win"><div class="strip"><div class="item">?</div></div></div></div>
+        <div class="reel place" id="r-pl" style="--rs:.64s"><div class="rlabel">Place</div><div class="win"><div class="strip"><div class="item">?</div></div></div></div>
+      </div>
+      <p class="sr-only" id="landed" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></p>
+      <div class="lever" id="lever" aria-hidden="true"><div class="arm"></div><div class="base"></div></div>
+      <button class="spin" id="spin" type="button">SPIN</button>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+    <details id="manual">
+    <summary>Pick your own date and place instead</summary>
     <form id="f" novalidate>
       <div class="field">
         <label id="dl">Date</label>
@@ -91,7 +147,7 @@ footer{max-width:1100px;margin:0 auto;padding:4px 16px 32px;font-size:13px;color
       </div>
       <button class="main" id="go" type="submit">Find an edition</button>
     </form>
-    <div id="status" role="status" aria-live="polite"></div>
+    </details>
     <details id="paperbox">
       <summary>Paper and printing</summary>
       <div class="field">
@@ -115,7 +171,7 @@ footer{max-width:1100px;margin:0 auto;padding:4px 16px 32px;font-size:13px;color
     </details>
   </section>
   <section class="stage" aria-label="Edition">
-    <div id="receipt"><div class="empty">Your edition will print here.<br>Enter a date and a place to begin.</div></div>
+    <div id="receipt"><div class="empty">Your front page will print here.<br>Pull the lever or press Spin to begin.</div></div>
     <div class="actions noprint">
       <button type="button" id="shuf" disabled>Shuffle finds</button>
       <button type="button" id="prt" disabled>Print edition</button>
@@ -148,6 +204,13 @@ function validDate(y,m,d){
   if(t.getUTCMonth()!==m-1)return null;
   return t.toISOString().slice(0,10);
 }
+/* Spin range: from July 4, 1776 to the last year the archive holds (it stops at 1963). */
+const SPIN_START=Date.UTC(1776,6,4),SPIN_END=Date.UTC(1963,11,31);
+function randomDate(rnd){rnd=rnd||Math.random;const days=Math.round((SPIN_END-SPIN_START)/864e5);return new Date(SPIN_START+Math.floor(rnd()*(days+1))*864e5).toISOString().slice(0,10)}
+const ABBR={};for(const [k,v] of Object.entries(ST))if(k.length===2)ABBR[v]=k.toUpperCase();
+function placeFrom(city,state){city=String(city||'').toLowerCase().trim();state=String(state||'').toLowerCase().trim()||null;if(!city)return null;return {city,state,label:cap(city)+(state?', '+cap(state):''),short:cap(city)+(state?', '+(ABBR[state]||cap(state)):'')}}
+const FILL_PLACES=['New York, NY','Auburn, ME','Chicago, IL','Tombstone, AZ','Deadwood, SD','Lowell, MA','San Francisco, CA','Bisbee, AZ','Richmond, VA','Bangor, ME','New Orleans, LA','Butte, MT','Wheeling, WV','Honolulu, HI','Omaha, NE','Key West, FL','Galveston, TX','Leadville, CO','Nome, AK','St. Paul, MN','Burlington, VT','Savannah, GA','Dodge City, KS','Virginia City, NV','Seattle, WA','Tulsa, OK','Charleston, SC','Paducah, KY','Wilmington, DE','Brattleboro, VT','Salt Lake City, UT','Detroit, MI','Bismarck, ND','Ogden, UT','Fargo, ND','Natchez, MS'];
+const MON3=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 function addDays(iso,n){const t=new Date(iso+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
 function niceDate(iso){const [y,m,d]=iso.split('-').map(Number);return MON[m-1]+' '+d+', '+y}
 /* Library of Congress loc.gov JSON API, Chronicling America collection (documented at loc.gov/apis). */
@@ -236,10 +299,12 @@ function receiptLines(ed,w){
   const L=[],rule='='.repeat(w),dash='-'.repeat(w);
   L.push(...center('THE PAPER TIME MACHINE',w));
   if(ed.sample)L.push(...center('*** SAMPLE EDITION ***',w));
-  L.push(...center(ed.when+' · '+ed.where,w),rule);
+  L.push(...center(ed.when+' · '+ed.where,w));
+  if(ed.paper)L.push(...center('From the pages of '+ed.paper,w));
+  L.push(rule);
   if(ed.fallback)L.push(...wrap('NOTE: '+ed.fallback,w),dash);
   ed.finds.forEach((f,k)=>{
-    L.push((k+1)+'. '+LABEL[f.kind].toUpperCase());
+    L.push((k+1)+'. '+(k===0&&ed.paper?'FRONT PAGE':LABEL[f.kind].toUpperCase()));
     L.push(...wrap(f.headline.toUpperCase(),w));
     L.push(...wrap(f.excerpt,w));
     L.push(...wrap(f.paper+(f.page?', p. '+f.page:''),w),...wrap(f.place+' · '+niceDate(f.date),w),dash);
@@ -253,7 +318,7 @@ function testLines(w,paper,pw){
   const ruler=Array.from({length:w},(_,i)=>(i+1)%10===0?String((i+1)/10%10):((i+1)%5===0?'+':'.')).join('');
   return ['TEST PRINT',paper+' mm roll, '+pw+' mm printable',w+' characters per line',ruler,'<'+'-'.repeat(Math.max(0,w-2))+'>',...wrap('The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow.',w),'If the arrows or ruler are cut','off, lower the printable width.','','',''];
 }
-return {parsePlace,validDate,addDays,niceDate,buildUrl,trimRecord,extractFind,pickEdition,receiptLines,testLines,wrap,LABEL,paperName,classify};
+return {parsePlace,validDate,addDays,niceDate,buildUrl,trimRecord,extractFind,pickEdition,receiptLines,testLines,wrap,LABEL,paperName,classify,randomDate,placeFrom,FILL_PLACES,MON3,MON};
 })();
 if(typeof module!=='undefined')module.exports=PTM;
 </script>
@@ -292,9 +357,11 @@ function parsePayload(res){
   if(raw&&typeof raw==='object')return raw;
   throw new Error('bad-reply');
 }
-async function fetchArchive(q){
+async function fetchArchive(q){return (await fetchArchiveFull(q)).recs}
+/* Same as fetchArchive, plus how many pages match the query in total. */
+async function fetchArchiveFull(q){
   const url=PTM.buildUrl(q),key='ptm:q:'+url,hit=store.get(key);
-  if(hit&&Date.now()-hit.t<7*864e5)return hit.r;
+  if(hit&&Date.now()-hit.t<7*864e5&&hit.n!==undefined)return {recs:hit.r,total:hit.n};
   let data;
   if(S.mode==='bridge'){
     const r=await fetch('/api/search?u='+encodeURIComponent(url));
@@ -306,14 +373,107 @@ async function fetchArchive(q){
     const res=await m.callTool('Firecrawl','firecrawl_scrape',{url,formats:['rawHtml'],maxAge:604800000,objective:'Find digitized historical newspaper pages for one date and town to print a small keepsake newspaper.'});
     try{data=parsePayload(res)}
     catch(err){
-      if(err.message!=='too-large'||q.c===3)throw err;
-      return fetchArchive(Object.assign({},q,{c:3}));
+      if(err.message!=='too-large'||(q.c||5)<=3)throw err;
+      return fetchArchiveFull(Object.assign({},q,{c:3}));
     }
   }
   if(!data||!Array.isArray(data.results))throw new Error('bad-reply');
   const recs=data.results.map(PTM.trimRecord);
-  store.set(key,{t:Date.now(),r:recs});
-  return recs;
+  const pg=data.pagination||{};
+  const total=+pg.of||(+pg.total&&+pg.perpage?pg.total*pg.perpage:0)||recs.length;
+  store.set(key,{t:Date.now(),r:recs,n:total});
+  return {recs,total};
+}
+
+/* ---------- the spin: land on a real archive page from a random day ---------- */
+// Rolls a random date, asks the archive how many pages it holds for that day (any town),
+// then jumps to a random one of them. Its town and date become the result, so a spin
+// always lands somewhere the archive can actually fill. Days with nothing get a wider
+// window, then a new roll.
+async function spinPick(){
+  let lastErr=null;
+  for(let roll=0;roll<4;roll++){
+    const iso=PTM.randomDate();
+    for(const span of [0,20]){
+      const base={start:PTM.addDays(iso,-span),end:PTM.addDays(iso,span)};
+      let total=0;
+      try{total=(await fetchArchiveFull(Object.assign({c:1},base))).total}
+      catch(err){lastErr=err;if(/no-connector/.test(err.message))throw err;continue}
+      if(!total)continue;
+      for(let a=0;a<2;a++){
+        const per=3,pages=Math.ceil(Math.min(total,99000)/per),sp=1+Math.floor(Math.random()*pages);
+        let recs=[];
+        try{recs=await fetchArchive(Object.assign({c:per,sp},base))}catch(err){lastErr=err;continue}
+        for(const r of recs.sort(()=>Math.random()-.5)){
+          const place=PTM.placeFrom(r.city,r.state);
+          if(!place||!/^\d{4}-\d\d-\d\d/.test(r.date||''))continue;
+          const f=PTM.extractFind(r);
+          if(f)return {iso:r.date.slice(0,10),place,seed:f};
+        }
+      }
+    }
+  }
+  throw lastErr||new Error('no-land');
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function Reel(id,gen){this.el=$(id);this.win=this.el.querySelector('.win');this.strip=this.el.querySelector('.strip');this.gen=gen}
+Reel.prototype.html=function(a){return a.map(t=>'<div class="item">'+esc(t)+'</div>').join('')};
+Reel.prototype.spin=function(){
+  const a=Array.from({length:12},()=>this.gen());
+  this.strip.style.transition='none';this.strip.style.transform='';this.strip.style.filter='';
+  this.strip.innerHTML=this.html(a.concat(a));
+  this.el.classList.remove('landed');this.el.classList.add('spin');
+};
+Reel.prototype.stop=function(final,dur){
+  return new Promise(ok=>{
+    const N=reduced?0:18,a=Array.from({length:N},()=>this.gen());a.push(final,this.gen());
+    this.el.classList.remove('spin');
+    this.strip.innerHTML=this.html(a);
+    const h=this.win.clientHeight,s=this.strip.style;
+    s.transition='none';s.transform='translateY(0)';s.filter=N?'blur(1.4px)':'';
+    void this.strip.offsetHeight;
+    let done=false;const fin=()=>{if(done)return;done=true;this.el.classList.add('landed');ok()};
+    if(!N){fin();return}
+    s.transition='transform '+dur+'ms cubic-bezier(.15,.8,.3,1.12), filter '+Math.round(dur*.7)+'ms ease-in';
+    s.transform='translateY('+(-N*h)+'px)';s.filter='blur(0)';
+    this.strip.addEventListener('transitionend',e=>{if(e.propertyName==='transform')fin()},{once:false});
+    setTimeout(fin,dur+120);
+  });
+};
+const rint=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const REELS=[new Reel('r-mon',()=>PTM.MON3[rint(0,11)]),new Reel('r-day',()=>String(rint(1,31))),new Reel('r-yr',()=>String(rint(1776,1963))),new Reel('r-pl',()=>PTM.FILL_PLACES[rint(0,PTM.FILL_PLACES.length-1)])];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function spin(){
+  if(S.busy)return;
+  renderTestOff();S.busy=true;lock();
+  const m=$('machine');m.classList.remove('jackpot');m.classList.add('spinning');$('marq').textContent='Spinning…';
+  $('lever').classList.add('pull');setTimeout(()=>$('lever').classList.remove('pull'),380);
+  REELS.forEach(r=>r.spin());
+  status('Spinning through the archive…','load');
+  const t0=Date.now();let land=null,err=null;
+  try{land=await spinPick()}catch(e){err=e;console.warn(e)}
+  await wait(Math.max(0,1500-(Date.now()-t0)));
+  if(err){
+    await Promise.all(REELS.map((r,i)=>r.stop('?',500+i*150)));
+    m.classList.remove('spinning');$('marq').textContent='Try Again';
+    S.busy=false;lock();
+    if(err.message==='no-land')status('The reels came up empty this time. Spin again.','err');
+    else{status(archiveError(err),'err');showSampleOffer()}
+    return;
+  }
+  const [y,mo,d]=land.iso.split('-').map(Number);
+  status('Landing…','load');
+  await Promise.all(REELS.map((r,i)=>r.stop([PTM.MON3[mo-1],String(d),String(y),land.place.short][i],1000+i*520)));
+  m.classList.remove('spinning');m.classList.add('jackpot');$('marq').textContent='★ Jackpot ★';
+  $('landed').textContent='Landed on '+PTM.niceDate(land.iso)+', '+land.place.label+'.';
+  setTimeout(()=>{m.classList.remove('jackpot');$('marq').textContent='Spin the Past'},2200);
+  $('yy').value=y;$('mm').value=mo;$('dd').value=d;$('loc').value=land.place.label;
+  S.busy=false;
+  await search(land.iso,land.place,land.seed);
+}
+function archiveError(err){
+  const m=err&&err.message;
+  return m==='no-connector'?'Live search needs the Firecrawl connector, which this page could not reach. You can still try the sample edition or a test print.':m==='too-large'?'The archive sent back more than this page can take. Try again in a minute.':'The archive did not answer just now. Check your connection and try again.';
 }
 
 /* ---------- search with fallbacks ---------- */
@@ -324,6 +484,10 @@ async function find(e){
   if(!iso)return status('That date does not look right. Use a year from 1770 to 1963, a month 1 to 12 and a real day.','err');
   const place=PTM.parsePlace($('loc').value);
   if(!place)return status('Type a town, like "Lowell, Massachusetts".','err');
+  return search(iso,place,null);
+}
+/* seed: the page a spin landed on, used as the front-page story. */
+async function search(iso,place,seed){
   S.busy=true;lock();
   const steps=[
     {q:{city:place.city,state:place.state,start:iso,end:iso},note:null},
@@ -331,8 +495,9 @@ async function find(e){
   ];
   if(place.state)steps.push({q:{city:null,state:place.state,start:PTM.addDays(iso,-7),end:PTM.addDays(iso,7)},note:'The archive has no usable pages from '+place.label+' near that date, so this edition uses other towns in '+place.label.split(', ')[1]+' within 7 days. Each find keeps its real place and date.'});
   const pool=new Map();let note=null,errs=0,lastErr=null;
+  if(seed){seed.step=0;pool.set(seed.id,seed)}
   for(let i=0;i<steps.length;i++){
-    status(i===0?'Searching the archive for '+place.label+'…':i===1?'Looking a week either side…':'Trying nearby towns…','load');
+    status(i===0?(seed?'Rolling the presses in ':'Searching the archive for ')+place.label+'…':i===1?'Looking a week either side…':'Trying nearby towns…','load');
     try{
       const recs=await fetchArchive(steps[i].q);
       for(const r of recs){if(pool.has(r.id))continue;const f=PTM.extractFind(r);if(f){f.step=i;pool.set(r.id,f)}}
@@ -344,8 +509,7 @@ async function find(e){
   if(!pool.size){
     S.pool=[];S.edition=null;lock();
     if(errs&&lastErr){
-      const m=lastErr.message;
-      status(m==='no-connector'?'Live search needs the Firecrawl connector, which this page could not reach. You can still try the sample edition or a test print.':m==='too-large'?'The archive sent back more than this page can take. Try again in a minute.':'The archive did not answer just now. Check your connection and try again.','err');
+      status(archiveError(lastErr),'err');
       showSampleOffer();
     }else{
       status('No readable pages for '+place.label+' near '+PTM.niceDate(iso)+'. The archive has many gaps. Try another year or a bigger nearby city.','err');
@@ -354,10 +518,11 @@ async function find(e){
     return;
   }
   S.pool=[...pool.values()];S.prev=[];
-  S.edition={when:PTM.niceDate(iso),where:place.label,fallback:note,finds:PTM.pickEdition(S.pool,[],3)};
+  const finds=seed?[seed,...PTM.pickEdition(S.pool.filter(f=>f.id!==seed.id),[],2)]:PTM.pickEdition(S.pool,[],3);
+  S.edition={when:PTM.niceDate(iso),where:place.label,paper:seed?seed.paper:null,fallback:note,finds};
   S.prev=S.edition.finds.map(f=>f.id);
   status(S.pool.length+' readable find'+(S.pool.length>1?'s':'')+' in the archive'+(S.pool.length<3?'. This edition is shorter than usual.':'.'));
-  render();lock();
+  render(true);lock();
 }
 function shuffleFinds(){
   if(!S.edition||S.pool.length<=S.edition.finds.length)return;
@@ -365,15 +530,17 @@ function shuffleFinds(){
 }
 
 /* ---------- rendering ---------- */
-function render(){
+function render(fresh){
   const ed=S.edition;
-  let h='<h2>The Paper Time Machine</h2>'+(ed.sample?'<p class="c"><span class="tag">SAMPLE EDITION</span></p>':'')+'<p class="c">'+esc(ed.when)+' · '+esc(ed.where)+'</p><hr class="solid">';
+  let h='<h2>The Paper Time Machine</h2>'+(ed.sample?'<p class="c"><span class="tag">SAMPLE EDITION</span></p>':'')+'<p class="c">'+esc(ed.when)+' · '+esc(ed.where)+'</p>'+(ed.paper?'<p class="c paper">From the pages of '+esc(ed.paper)+'</p>':'')+'<hr class="solid">';
   if(ed.fallback)h+='<div class="fb">'+esc(ed.fallback)+'</div>';
   ed.finds.forEach((f,k)=>{
-    h+='<div class="kind">'+(k+1)+'. '+esc(PTM.LABEL[f.kind])+'</div><div class="hl">'+esc(f.headline)+'</div><div>'+esc(f.excerpt)+'</div><div class="meta">'+esc(f.paper)+(f.page?', p. '+f.page:'')+'<br>'+esc(f.place)+' · '+esc(PTM.niceDate(f.date))+'<br>'+(f.url.startsWith('https://')?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener">View the page ['+(k+1)+']</a>':'')+'</div><hr>';
+    const lead=k===0&&ed.paper;
+    h+='<div class="kind">'+(k+1)+'. '+(lead?'Front page':esc(PTM.LABEL[f.kind]))+'</div><div class="hl'+(lead?' lead':'')+'">'+esc(f.headline)+'</div><div>'+esc(f.excerpt)+'</div><div class="meta">'+esc(f.paper)+(f.page?', p. '+f.page:'')+'<br>'+esc(f.place)+' · '+esc(PTM.niceDate(f.date))+'<br>'+(f.url.startsWith('https://')?'<a href="'+esc(f.url)+'" target="_blank" rel="noopener">View the page ['+(k+1)+']</a>':'')+'</div><hr>';
   });
   h+='<div class="src"><b>Sources</b><br>'+ed.finds.map((f,k)=>'['+(k+1)+'] '+esc(f.url.replace(/^https:\/\/(www\.)?/,''))).join('<br>')+'<br>Library of Congress, Chronicling America</div><p class="c">~ fin ~</p>';
-  $('receipt').innerHTML=h;
+  const r=$('receipt');r.innerHTML=h;
+  if(fresh){r.classList.remove('printout');void r.offsetWidth;r.classList.add('printout')}
 }
 function renderEmpty(msg){$('receipt').innerHTML='<div class="empty">'+esc(msg)+'</div>'}
 function showSampleOffer(){
@@ -385,7 +552,7 @@ const SAMPLE=[
   {id:'s2',kind:'classified',headline:'Sample: Wanted, A Bicycle',excerpt:'Sample text, not from the archive. Wanted, a second hand safety bicycle in good order. Apply at this office…',paper:'Sample Gazette',place:'Sampletown, Massachusetts',date:'1900-07-04',url:'https://www.loc.gov/collections/chronicling-america/',page:6},
   {id:'s3',kind:'ad',headline:'Sample: Straw Hats Reduced',excerpt:'Sample text, not from the archive. Fine straw hats now 49 cents at the corner store while they last…',paper:'Sample Gazette',place:'Sampletown, Massachusetts',date:'1900-07-04',url:'https://www.loc.gov/collections/chronicling-america/',page:3}];
 function lock(){
-  $('go').disabled=S.busy;$('test').disabled=S.busy;
+  $('go').disabled=S.busy;$('test').disabled=S.busy;$('spin').disabled=S.busy;
   $('shuf').disabled=S.busy||!S.edition||S.pool.length<=S.edition.finds.length;
   $('prt').disabled=S.busy||!S.edition;
 }
@@ -443,6 +610,7 @@ function testPrint(){
 /* ---------- wiring ---------- */
 $('f').addEventListener('submit',e=>{renderTestOff();find(e)});
 $('shuf').onclick=()=>{renderTestOff();shuffleFinds()};
+$('spin').onclick=spin;$('lever').onclick=spin;
 $('prt').onclick=printEdition;
 $('test').onclick=testPrint;
 $('p58').onclick=()=>setPaper(58);$('p80').onclick=()=>setPaper(80);

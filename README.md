@@ -1,6 +1,9 @@
 # The Paper Time Machine
 
-Type a date and a town, get a tiny newspaper made from real Library of Congress archive pages, and print it on a thermal receipt printer.
+Pull the lever: a slot machine spins up a random month, day, year and American town, then builds that day's front page from real Library of Congress archive pages, ready to print on a thermal receipt printer.
+
+## How the spin works
+Each spin rolls a random date between July 4, 1776 and 1963, the last year the archive holds (newer papers are still under copyright). It asks the archive how many pages it has from that day, from any town, and jumps to a random one. That page's town and date are where the reels land, and the page becomes the front-page story. Big cities and tiny towns both come up, in proportion to what the Library of Congress has scanned. If a day has nothing, the spin looks 20 days either side, then rolls a new date. You can still pick your own date and place under "Pick your own date and place instead".
 
 ## Run it on your computer
 1. Install Node.js 18 or newer from nodejs.org.
@@ -23,6 +26,6 @@ Opening index.html straight from the folder won't search, because the archive se
 1. Run the bridge on that computer as above.
 2. In `bridge/`, copy `.env.example` to `.env`, set PAIR_TOKEN, and set PRINTER_NAME to the queue name from your printer settings.
 3. Run `node bridge/server.js` and leave the window open.
-4. On your phone (same Wi-Fi) open the address it prints, enter the pairing code under "Paper and printing", then Find an edition and Print edition.
+4. On your phone (same Wi-Fi) open the address it prints, enter the pairing code under "Paper and printing", then Spin and Print edition.
 
 The bridge only answers devices on your home network and never confirms the paper came out, only that the job was queued. Auto-cut stays off unless you set CUT=1 for a model that has a cutter.
