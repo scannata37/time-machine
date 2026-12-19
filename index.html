@@ -250,6 +250,8 @@ function mainPage(ev){
     if(p.coordinates&&!/\b(1[7-9]\d\d|20\d\d)\b/.test(t))s-=6;
     if(/^(city|town|village|county|state|country|capital|borough|neighborhood|u\.s\. state|federal district|island|river|lake|mountain)\b|\bin (the )?(u\.s\. )?state of\b|county seat|united states historic place|chief of|branch of|agency of|^law enforcement|^political|^type of|^form of/i.test(d))s-=8;
     if(/\(\d{4}[–-]\d{4}\)|\(born \d{4}\)/.test(d))s+=2;
+    // General topic articles ("Outlaw", "Bank robbery") explain a word, not the event.
+    if(/^(person|people|term|concept|legal|status|practice|crime|criminal act|act of|type of|form of|state of|word|phrase|category|class of|group of|someone|one who|a person)\b/i.test(d)||(!/\d/.test(t)&&t.split(' ').length<=2&&/^[a-z ]+$/i.test(t)&&!/\(\d{4}/.test(d)&&!/^[A-Z][a-z]+ [A-Z]/.test(t)))s-=10;
     // An article about the event itself beats one about the airport, airline or building involved.
     if(/\b(1[7-9]\d\d|20\d\d)\b.*\b(accident|incident|disaster|crash|attack|shooting|murder|robbery|riot|fire|explosion|massacre|bombing|hijacking|kidnapping|disappearance|gunfight|heist|flood|tornado|hoax)\b|\b(accident|incident|disaster|attack|shooting|massacre|bombing|hijacking|disappearance)\b/i.test(d))s+=10;
     if(/\b(airport|airline|railway station|station|hotel|building|company|corporation|newspaper|university|college|school|band|aircraft|airliner|ship|locomotive|highway|bridge|stadium|park)\b/i.test(d)&&!/\b(accident|incident|disaster|crash|attack|shooting)\b/i.test(d))s-=8;
@@ -321,7 +323,7 @@ function receiptLines(ed,w){
   L.push(...wrap(ed.head.toUpperCase(),w),'');
   if(ed.lede)L.push(...wrap(ed.lede,w),'');
   ed.parts.forEach(p=>L.push(...wrap(p,w),''));
-  L.push(dash,...center('Read more: Wikipedia, "'+ed.article+'"',w),'',...center('~ fin ~',w),'','');
+  L.push(dash,...center('~ fin ~',w),'','');
   return L;
 }
 function testLines(w,paper,pw){
@@ -495,8 +497,7 @@ function render(fresh){
   let h='<p class="c mast">The Paper Time Machine</p>'+(ed.sample?'<p class="c"><span class="tag">SAMPLE, NOT REAL NEWS</span></p>':'')+'<hr class="solid"><h2>Breaking News</h2><hr class="solid">'+
     '<p class="c dl">'+esc(ed.when)+'<br>'+esc(ed.where)+'</p><p class="c paper">From the pages of Wikipedia</p><hr>'+
     '<div class="hl lead">'+esc(ed.head)+'</div>'+(ed.lede?'<p class="body"><b>'+esc(ed.lede)+'</b></p>':'')+ed.parts.map(p=>'<p class="body">'+esc(p)+'</p>').join('');
-  h+='<hr><p class="c meta">Read more: Wikipedia, &ldquo;'+esc(ed.article)+'&rdquo;</p>';
-  if(!ed.sample)h+='<p class="noprint meta c"><a href="'+esc(ed.url)+'" target="_blank" rel="noopener">Open the article</a></p>';
+  h+='<hr>';
   h+='<p class="c">~ fin ~</p>';
   const r=$('receipt');r.innerHTML=h;
   if(fresh){r.classList.remove('printout');void r.offsetWidth;r.classList.add('printout')}
