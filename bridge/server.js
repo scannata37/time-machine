@@ -40,34 +40,58 @@ function readBody(req, limit) {
 // ---- printing ----
 const recent = new Map(); // job id -> time, stops a double tap printing twice
 function toAscii(s) { return String(s).replace(/·/g, '-').replace(/…/g, '.').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E]/g, ''); }
-function printSystem(text) {
+// ESC/POS: the command language receipt printers like the Rongta speak. Sending it raw skips
+// the computer's page layout, which otherwise treats the roll like a sheet of office paper.
+const ESC = '\x1b', GS = '\x1d';
+function escpos(lines) {
+  let d = ESC + '@' + ESC + 't\x00';                                  // reset, standard character set
+  for (const raw of lines) {
+    const l = toAscii(raw), t = l.trim();
+    if (t === '* BREAKING NEWS *') d += ESC + 'a\x01' + GS + '!\x11' + ESC + 'E\x01' + 'BREAKING NEWS\n' + GS + '!\x00' + ESC + 'E\x00' + ESC + 'a\x00';
+    else if (t === 'THE PAPER TIME MACHINE') d += ESC + 'E\x01' + l + '\n' + ESC + 'E\x00';
+    else d += l + '\n';
+  }
+  d += '\n\n\n\n';
+  if (cfg.cut) d += GS + 'V\x42\x00';                                // feed and cut, only when CUT=1
+  return Buffer.from(d, 'latin1');
+}
+// Find the Rongta among the Mac's printers when PRINTER_NAME is not set.
+function findReceiptPrinter() {
+  return new Promise(ok => {
+    if (cfg.printer || process.platform === 'win32') return ok(cfg.printer);
+    execFile('lpstat', ['-e'], { timeout: 8000 }, (err, out) => {
+      const names = String(out || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      ok(names.find(n => /rongta/i.test(n)) || names.find(n => /\brp[-_ ]?\d{3}|receipt|thermal|\bpos[-_ ]?\d*|80\s?mm|58\s?mm/i.test(n)) || '');
+    });
+  });
+}
+function printSystem(lines) {
   return new Promise((ok, no) => {
-    const file = path.join(os.tmpdir(), 'ptm-' + Date.now() + '.txt');
-    fs.writeFileSync(file, text);
+    const file = path.join(os.tmpdir(), 'ptm-' + Date.now() + (process.platform === 'win32' ? '.txt' : '.bin'));
     const done = (err) => { setTimeout(() => fs.unlink(file, () => {}), 60000); err ? no(err) : ok(); };
     if (process.platform === 'win32') {
+      fs.writeFileSync(file, lines.map(toAscii).join('\n') + '\n');
       const ps = '$t = Get-Content -Raw -LiteralPath $env:PTM_FILE; ' + (cfg.printer ? '$t | Out-Printer -Name $env:PTM_PRINTER' : '$t | Out-Printer');
       execFile('powershell.exe', ['-NoProfile', '-Command', ps], { env: { ...process.env, PTM_FILE: file, PTM_PRINTER: cfg.printer }, timeout: 20000 }, done);
     } else {
-      const args = cfg.printer ? ['-d', cfg.printer, file] : [file];
-      execFile('lp', args, { timeout: 20000 }, done);
+      if (!cfg.printer) return no(new Error('no receipt printer found. Plug in the Rongta, add it in System Settings > Printers & Scanners, then restart the bridge (or set PRINTER_NAME in bridge/.env)'));
+      fs.writeFileSync(file, escpos(lines));
+      execFile('lp', ['-d', cfg.printer, '-o', 'raw', file], { timeout: 20000 }, (err, out, errOut) => done(err && new Error(String(errOut || err.message).trim())));
     }
   });
 }
-function printEscposTcp(text) {
+function printEscposTcp(lines) {
   return new Promise((ok, no) => {
     if (!cfg.host) return no(new Error('PRINTER_HOST is not set'));
-    const ESC = '\x1b', GS = '\x1d';
-    let data = ESC + '@' + text.replace(/\n/g, '\n') + '\n\n\n\n';
-    if (cfg.cut) data += GS + 'V' + '\x42' + '\x00'; // partial cut with feed, only when CUT=1
     const sock = net.connect({ host: cfg.host, port: cfg.tcpPort });
     sock.setTimeout(6000);
-    sock.on('connect', () => sock.end(Buffer.from(data, 'latin1')));
+    sock.on('connect', () => sock.end(escpos(lines)));
     sock.on('close', hadErr => { if (!hadErr) ok(); });
     sock.on('timeout', () => { sock.destroy(); no(new Error('printer did not answer (offline?)')); });
     sock.on('error', e => no(new Error('printer offline or unreachable: ' + e.code)));
   });
 }
+const isSameComputer = addr => { addr = String(addr || '').replace(/^::ffff:/, ''); return addr === '::1' || /^127\./.test(addr); };
 
 // ---- server ----
 http.createServer(async (req, res) => {
@@ -77,9 +101,10 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html'))
       return send(res, 200, fs.readFileSync(PAGE), 'text/html; charset=utf-8');
     if (req.method === 'GET' && url.pathname === '/api/health')
-      return send(res, 200, { app: 'paper-time-machine', printMode: cfg.mode, cut: cfg.cut });
+      return send(res, 200, { app: 'paper-time-machine', printMode: cfg.mode, cut: cfg.cut, printer: cfg.mode === 'escpos-tcp' ? (cfg.host || null) : (cfg.printer || null), sameComputer: isSameComputer(req.socket.remoteAddress) });
     if (req.method === 'POST' && url.pathname === '/api/print') {
-      if (req.headers['x-pair-token'] !== cfg.token) return send(res, 401, { error: 'wrong pairing code' });
+      // This computer can print without the pairing code; phones on the Wi-Fi need it.
+      if (!isSameComputer(req.socket.remoteAddress) && req.headers['x-pair-token'] !== cfg.token) return send(res, 401, { error: 'wrong pairing code' });
       if (cfg.mode === 'off') return send(res, 503, { error: 'direct printing is turned off in .env' });
       const body = JSON.parse(await readBody(req, 400000));
       if (!body.job || !Array.isArray(body.lines) || body.lines.length > 3000) return send(res, 400, { error: 'bad print job' });
@@ -87,21 +112,23 @@ http.createServer(async (req, res) => {
       for (const [k, t] of recent) if (now - t > 120000) recent.delete(k);
       if (recent.has(body.job)) return send(res, 200, { status: 'queued', duplicate: true });
       recent.set(body.job, now);
-      const text = body.lines.map(toAscii).join('\n') + '\n';
       try {
-        await (cfg.mode === 'escpos-tcp' ? printEscposTcp(text) : printSystem(text));
+        await (cfg.mode === 'escpos-tcp' ? printEscposTcp(body.lines) : printSystem(body.lines));
       } catch (e) { recent.delete(body.job); return send(res, 502, { error: e.message }); }
       // Neither path can confirm the paper came out, so we only say it was queued.
       return send(res, 200, { status: 'queued' });
     }
     send(res, 404, { error: 'not found' });
   } catch (e) { send(res, 500, { error: e.message }); }
-}).listen(cfg.port, '0.0.0.0', () => {
+}).listen(cfg.port, '0.0.0.0', async () => {
+  if (cfg.mode === 'system') cfg.printer = await findReceiptPrinter();
   const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   console.log('\nPaper Time Machine bridge is running.');
   console.log('Open on your phone (same Wi-Fi):');
   for (const ip of ips) console.log('   http://' + ip + ':' + cfg.port);
   console.log('Pairing code: ' + cfg.token + (env.PAIR_TOKEN ? '' : '   (set PAIR_TOKEN in .env to keep it the same)'));
-  console.log('Print mode: ' + cfg.mode + (cfg.printer ? ' -> ' + cfg.printer : '') + (cfg.host ? ' -> ' + cfg.host + ':' + cfg.tcpPort : '') + (cfg.cut ? ', auto-cut on' : ''));
+  if (cfg.mode === 'system') console.log(cfg.printer ? 'Receipt printer: ' + cfg.printer + (cfg.cut ? ' (auto-cut on)' : '') : 'No receipt printer found yet. Plug in the Rongta, add it in System Settings > Printers & Scanners, then restart this.');
+  else console.log('Print mode: ' + cfg.mode + (cfg.host ? ' -> ' + cfg.host + ':' + cfg.tcpPort : '') + (cfg.cut ? ', auto-cut on' : ''));
+  console.log('On this computer, open http://localhost:' + cfg.port);
   console.log('Leave this window open while printing. Press Ctrl+C to stop.\n');
 });

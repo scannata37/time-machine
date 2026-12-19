@@ -165,7 +165,7 @@ button.spin:focus-visible{outline:3px solid #fff;outline-offset:3px}
       <div class="bridge field" style="margin-top:14px">
         <label for="tok">Printer bridge pairing code</label>
         <input id="tok" autocomplete="off" placeholder="From the bridge window on your computer">
-        <p class="hint">With a code, Print sends the story straight to your printer.</p>
+        <p class="hint">Only needed on a phone. On the computer the printer is plugged into, Print goes straight to it.</p>
       </div>
     </details>
   </section>
@@ -338,7 +338,7 @@ if(typeof module!=='undefined')module.exports=PTM;
 <script>
 {
 const $=id=>document.getElementById(id);
-const S={paper:80,pw:72,edition:null,busy:false,mode:'artifact'};
+const S={paper:80,pw:72,edition:null,busy:false,mode:'artifact',printer:null,sameComputer:false};
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -533,14 +533,15 @@ async function doPrint(lines,label){
   if(printing)return;printing=true;$('prt').disabled=$('test').disabled=true;
   try{
     const tok=($('tok').value||'').trim();
-    if(S.mode==='bridge'&&tok){
-      status('Sending to the printer…','load');
+    if(S.mode==='bridge'&&(tok||(S.sameComputer&&S.printer))){
+      status('Sending to '+(S.printer||'the printer')+'…','load');
       const job=label+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      const r=await fetch('/api/print',{method:'POST',headers:{'Content-Type':'application/json','X-Pair-Token':tok},body:JSON.stringify({job,lines})});
+      const h={'Content-Type':'application/json'};if(tok)h['X-Pair-Token']=tok;
+      const r=await fetch('/api/print',{method:'POST',headers:h,body:JSON.stringify({job,lines})});
       const j=await r.json().catch(()=>({}));
       if(r.status===401)return status('The pairing code does not match the one in the bridge window.','err');
       if(!r.ok)return status('The printer bridge could not print: '+(j.error||('error '+r.status))+'. Check the printer is on and has paper.','err');
-      return status('Sent to the printer queue. Check the printer for your receipt.');
+      return status('Sent to '+(S.printer||'the printer')+'. Your receipt should be printing.');
     }
     if(!framed){status('Opening the print dialog. Choose your Rongta printer.');setTimeout(()=>window.print(),50);return}
     status('Making a receipt PDF…','load');
@@ -559,7 +560,7 @@ function testPrint(){
   const lines=PTM.testLines(cpl(),S.paper,S.pw);
   testing=true;
   $('receipt').innerHTML='<pre style="margin:0;white-space:pre-wrap;font:inherit">'+esc(lines.join('\n'))+'</pre>';
-  if(!framed&&!(S.mode==='bridge'&&$('tok').value.trim())){status('Opening the print dialog for a test receipt.');setTimeout(()=>{window.print();},50);return}
+  if(!framed&&!(S.mode==='bridge'&&($('tok').value.trim()||(S.sameComputer&&S.printer)))){status('Opening the print dialog for a test receipt.');setTimeout(()=>{window.print();},50);return}
   doPrint(lines,'test');
 }
 
@@ -575,7 +576,7 @@ for(const id of['yy','mm','dd'])$(id).addEventListener('input',e=>{const el=e.ta
 window.addEventListener('afterprint',renderTestOff);
 const saved=store.get('ptm:paper');if(saved&&(saved.paper===58||saved.paper===80)){S.paper=saved.paper;S.pw=saved.pw||S.pw;$('pw').value=S.pw;setPaper(S.paper,true)}else applyWidth();
 const tk=store.get('ptm:tok');if(tk)$('tok').value=tk;
-if(!framed&&/^https?:$/.test(location.protocol)){fetch('/api/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.app==='paper-time-machine'){S.mode='bridge';document.body.classList.add('bridged')}}).catch(()=>{})}
+if(!framed&&/^https?:$/.test(location.protocol)){fetch('/api/health').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.app==='paper-time-machine'){S.mode='bridge';S.printer=j.printer||null;S.sameComputer=!!j.sameComputer;document.body.classList.add('bridged');if(S.sameComputer&&!S.printer)status('No receipt printer found. Plug in the Rongta, add it in System Settings > Printers & Scanners, then restart the bridge.','err')}}).catch(()=>{})}
 lock();
 }
 </script>

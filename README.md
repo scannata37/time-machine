@@ -9,23 +9,24 @@ Each spin picks a random day of the year and reads Wikipedia's free "On this day
 1. Install Node.js 18 or newer from nodejs.org.
 2. Clone this repo and open a terminal in the folder.
 3. Run `node bridge/server.js` and leave that window open.
-4. Open http://localhost:8787 in your browser. Searching works here, and Print opens your browser's print dialog.
+4. Open http://localhost:8787 in your browser.
 
 The page talks to Wikipedia directly, so spins work wherever it can reach the internet.
 
 - `index.html` is the whole app. On claude.ai it saves a receipt-sized PDF to print.
 - `bridge/` is the optional desktop helper for printing straight from your phone (Path B). It serves the same app on your home Wi-Fi and sends jobs to the printer.
 
-## Print from a desktop (Path A)
-1. Install the Rongta driver from Rongta's site and print a self-test page from your computer's printer settings.
-2. In the app, open "Paper and printing", pick 58 or 80 mm, press Test print and open the PDF it saves.
-3. In the print dialog choose the Rongta, paper size 80 mm (or 58 mm) roll, scale 100% / actual size, margins none.
-4. If text is cut off, lower "Printable width" by 2 mm and test again.
+## Print to a Rongta on a Mac (USB)
+1. Plug the Rongta into the Mac with USB and turn it on.
+2. Add it in System Settings > Printers & Scanners (click "Add Printer, Scanner or Fax" and pick the Rongta). Use Rongta's Mac driver if it asks for one.
+3. Run `node bridge/server.js`. It finds the Rongta by itself and prints "Receipt printer: <name>". If it doesn't, put the exact printer name from Printers & Scanners in `bridge/.env` as `PRINTER_NAME=`.
+4. Open http://localhost:8787, spin, and press Print story. It goes straight to the Rongta: no print dialog, no pairing code.
+5. If your model has an auto-cutter, put `CUT=1` in `bridge/.env` to cut the paper after each story.
 
-## Print from your phone (Path B, needs Node 18+ on the computer next to the printer)
-1. Run the bridge on that computer as above.
-2. In `bridge/`, copy `.env.example` to `.env`, set PAIR_TOKEN, and set PRINTER_NAME to the queue name from your printer settings.
-3. Run `node bridge/server.js` and leave the window open.
-4. On your phone (same Wi-Fi) open the address it prints, enter the pairing code under "Paper and printing", then Spin and Print edition.
+The bridge sends ESC/POS, the receipt printers' own command language, so the Mac's page layout never touches the roll.
 
-The bridge only answers devices on your home network and never confirms the paper came out, only that the job was queued. Auto-cut stays off unless you set CUT=1 for a model that has a cutter.
+## Print from your phone
+1. Run the bridge on the Mac next to the printer as above.
+2. On your phone (same Wi-Fi) open the address the bridge prints, enter the pairing code under "Paper and printing", then Spin and Print story.
+
+The bridge only answers devices on your home network and never confirms the paper came out, only that the job was sent. Auto-cut stays off unless you set CUT=1.
