@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Paper Time Machine print bridge.
 // Runs on the computer that is connected to the Rongta printer. It serves the app on your home
-// network, fetches archive results from the Library of Congress, and sends print jobs to the printer.
+// network and sends print jobs to the printer.
 // No dependencies: needs Node 18 or newer.
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), net = require('net'),
@@ -78,19 +78,11 @@ http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(PAGE), 'text/html; charset=utf-8');
     if (req.method === 'GET' && url.pathname === '/api/health')
       return send(res, 200, { app: 'paper-time-machine', printMode: cfg.mode, cut: cfg.cut });
-    if (req.method === 'GET' && url.pathname === '/api/search') {
-      const u = url.searchParams.get('u') || '';
-      if (!u.startsWith('https://www.loc.gov/collections/chronicling-america/?')) return send(res, 400, { error: 'only Chronicling America searches' });
-      const r = await fetch(u, { headers: { 'User-Agent': 'PaperTimeMachine/1.0 (personal keepsake app)' } });
-      if (!r.ok) return send(res, 502, { error: 'archive answered ' + r.status });
-      const j = await r.json();
-      return send(res, 200, { pagination: j.pagination, results: j.results || [] });
-    }
     if (req.method === 'POST' && url.pathname === '/api/print') {
       if (req.headers['x-pair-token'] !== cfg.token) return send(res, 401, { error: 'wrong pairing code' });
       if (cfg.mode === 'off') return send(res, 503, { error: 'direct printing is turned off in .env' });
-      const body = JSON.parse(await readBody(req, 65536));
-      if (!body.job || !Array.isArray(body.lines) || body.lines.length > 400) return send(res, 400, { error: 'bad print job' });
+      const body = JSON.parse(await readBody(req, 400000));
+      if (!body.job || !Array.isArray(body.lines) || body.lines.length > 3000) return send(res, 400, { error: 'bad print job' });
       const now = Date.now();
       for (const [k, t] of recent) if (now - t > 120000) recent.delete(k);
       if (recent.has(body.job)) return send(res, 200, { status: 'queued', duplicate: true });

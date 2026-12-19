@@ -1,9 +1,9 @@
 # The Paper Time Machine
 
-Pull the lever: a slot machine spins up a random month, day, year and American town, then builds that day's front page from real Library of Congress archive pages, ready to print on a thermal receipt printer.
+Pull the lever: a slot machine spins up a random day in American history, from 1776 to today, and lands on the wildest true story from that day (outlaws, murders, heists, riots, disasters, mysteries). It prints as a "Breaking News" receipt on a thermal receipt printer.
 
 ## How the spin works
-Each spin rolls a random date between July 4, 1776 and 1963, the last year the archive holds (newer papers are still under copyright). It asks the archive how many pages it has from that day, from any town, and jumps to a random one. That page's town and date are where the reels land, and the page becomes the front-page story. Big cities and tiny towns both come up, in proportion to what the Library of Congress has scanned. If a day has nothing, the spin looks 20 days either side, then rolls a new date. You can still pick your own date and place under "Pick your own date and place instead".
+Each spin picks a random day of the year and reads Wikipedia's free "On this day" list for it. It keeps events that happened in the United States from 1776 on, scores them for how wild they are, and picks one of the top few. The reels land on that event's real date and place. The story is the event plus the opening section of its Wikipedia article, in full. Days with nothing wild get rolled again. Under "Pick your own day instead" you can choose a month and day (and a year, to get the closest wild story).
 
 ## Run it on your computer
 1. Install Node.js 18 or newer from nodejs.org.
@@ -11,10 +11,10 @@ Each spin rolls a random date between July 4, 1776 and 1963, the last year the a
 3. Run `node bridge/server.js` and leave that window open.
 4. Open http://localhost:8787 in your browser. Searching works here, and Print opens your browser's print dialog.
 
-Opening index.html straight from the folder won't search, because the archive search runs through the bridge on your computer (or through your Firecrawl connector on claude.ai).
+The page talks to Wikipedia directly, so spins work wherever it can reach the internet.
 
-- `index.html` is the whole app. On claude.ai it searches the Library of Congress (Chronicling America) through your Firecrawl connector and saves a receipt-sized PDF to print.
-- `bridge/` is the optional desktop helper for printing straight from your phone (Path B). It serves the same app on your home Wi-Fi, searches the archive itself (no keys needed), and sends jobs to the printer.
+- `index.html` is the whole app. On claude.ai it saves a receipt-sized PDF to print.
+- `bridge/` is the optional desktop helper for printing straight from your phone (Path B). It serves the same app on your home Wi-Fi and sends jobs to the printer.
 
 ## Print from a desktop (Path A)
 1. Install the Rongta driver from Rongta's site and print a self-test page from your computer's printer settings.
