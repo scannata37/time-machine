@@ -222,7 +222,7 @@ function wildness(t){
 const STATES=Object.values(ST).filter(s=>s!=='washington').concat(['washington']).sort((a,b)=>b.length-a.length);
 const STATE_RE=new RegExp('\\b('+STATES.map(s=>s.replace(/ /g,'\\s')).join('|')+')\\b','i');
 const CITY_STATE=new RegExp("\\b((?:[A-Z][a-zA-Z.'-]+\\s){0,3}[A-Z][a-zA-Z.'-]+),\\s("+STATES.map(s=>cap(s).replace(/ /g,'\\s')).join('|')+")\\b");
-const BIG={'new york city':'new york','chicago':'illinois','los angeles':'california','san francisco':'california','boston':'massachusetts','philadelphia':'pennsylvania','detroit':'michigan','new orleans':'louisiana','washington, d.c.':'district of columbia','washington d.c.':'district of columbia','baltimore':'maryland','pittsburgh':'pennsylvania','cleveland':'ohio','st. louis':'missouri','seattle':'washington','dallas':'texas','houston':'texas','atlanta':'georgia','miami':'florida','las vegas':'nevada','denver':'colorado','memphis':'tennessee','nashville':'tennessee','milwaukee':'wisconsin','minneapolis':'minnesota','kansas city':'missouri','oklahoma city':'oklahoma','honolulu':'hawaii','pearl harbor':'hawaii','salt lake city':'utah','phoenix':'arizona','tombstone':'arizona','deadwood':'south dakota','dodge city':'kansas','alcatraz':'california','manhattan':'new york','brooklyn':'new york','harlem':'new york','hollywood':'california','cincinnati':'ohio','buffalo':'new york'};
+const BIG={'new york city':'new york','chicago':'illinois','los angeles':'california','san francisco':'california','boston':'massachusetts','philadelphia':'pennsylvania','detroit':'michigan','new orleans':'louisiana','washington, d.c':'district of columbia','washington d.c':'district of columbia','baltimore':'maryland','pittsburgh':'pennsylvania','cleveland':'ohio','st. louis':'missouri','seattle':'washington','dallas':'texas','houston':'texas','atlanta':'georgia','miami':'florida','las vegas':'nevada','denver':'colorado','memphis':'tennessee','nashville':'tennessee','milwaukee':'wisconsin','minneapolis':'minnesota','kansas city':'missouri','oklahoma city':'oklahoma','honolulu':'hawaii','pearl harbor':'hawaii','salt lake city':'utah','phoenix':'arizona','tombstone':'arizona','deadwood':'south dakota','dodge city':'kansas','alcatraz':'california','manhattan':'new york','brooklyn':'new york','harlem':'new york','hollywood':'california','cincinnati':'ohio','buffalo':'new york'};
 const BIG_RE=new RegExp('\\b('+Object.keys(BIG).map(k=>k.replace(/[.]/g,'\\.').replace(/ /g,'\\s')).join('|')+')\\b','i');
 const FOREIGN=/\b(vietnam|korea|iraq|iran|afghanistan|germany|german|france|french|japan|japanese|china|chinese|mexico|canada|england|britain|british|london|cuba|russia|soviet|ussr|italy|spain|israel|egypt|syria|lebanon|libya|panama|philippines|india|pakistan|africa|europe|australia|ireland|scotland|brazil|chile|argentina|haiti|nicaragua|guatemala|honduras|somalia|serbia|bosnia|kosovo|kuwait|saudi|yemen|turkey|greece|poland|ukraine|sweden|norway|netherlands|belgium|austria|switzerland|hungary|indonesia|thailand|cambodia|laos|taiwan|hong kong|berlin|paris|moscow|tokyo|beijing|baghdad|kabul|tehran|saigon|hanoi|seoul|havana|ottoman|prussia|munich|normandy|okinawa|iwo jima|guadalcanal|tripoli)\b/i;
 const US_RE=/\b(american|united states|u\.s\.|us army|union army|confederate|fbi|cia|nasa)\b/i;
@@ -230,7 +230,7 @@ function placeOf(text){
   const t=String(text);
   let m=t.match(CITY_STATE);
   if(m&&!/^(The|In|At|Of|North|South|East|West|Central|Northern|Southern)$/.test(m[1])){const st=m[2].toLowerCase();return mk(m[1].replace(/^(?:The|In|At|Near)\s+/,''),st)}
-  m=t.match(BIG_RE);if(m){const c=m[1].toLowerCase(),st=BIG[c];return mk(c==='washington, d.c.'||c==='washington d.c.'?'Washington':cap(c),st)}
+  m=t.match(BIG_RE);if(m){const c=m[1].toLowerCase(),st=BIG[c];return mk(c==='washington, d.c'||c==='washington d.c'?'Washington':cap(c),st)}
   m=t.match(STATE_RE);if(m&&!(m[1].toLowerCase()==='washington'&&/george washington|washington's|president washington/i.test(t)))return {label:cap(m[1].toLowerCase()),short:cap(m[1].toLowerCase())};
   if(US_RE.test(t)&&!FOREIGN.test(t))return {label:'United States',short:'U.S.A.'};
   return null;
@@ -274,12 +274,10 @@ function candidates(events){
   }
   return out.sort((a,b)=>b.wild-a.wild);
 }
-/* One of the wildest, with some luck so the same day can give different stories. */
+/* Any one of the day's wild American events, each equally likely. */
 function pickOne(cands,rnd){
-  rnd=rnd||Math.random;if(!cands.length)return null;
-  const top=cands.slice(0,4),tot=top.reduce((a,c)=>a+c.wild,0);let x=rnd()*tot;
-  for(const c of top){x-=c.wild;if(x<0)return c}
-  return top[0];
+  rnd=rnd||Math.random;
+  return cands.length?cands[Math.floor(rnd()*cands.length)]:null;
 }
 // A newspaper headline from the event sentence: its main clause, cut at a natural break.
 function headline(text){
@@ -291,10 +289,20 @@ function headline(text){
   }
   return h;
 }
+// Short events are their own headline. Long ones take the title of an article about the event itself.
+function shortHead(c){
+  const full=c.text.replace(/\s+/g,' ').trim().replace(/\.$/,''),t=c.page.title.replace(/_/g,' ');
+  if(full.length<=90)return full;
+  const pre=full.match(/^([^:]{4,45}):\s/);if(pre)return pre[1];
+  if(/^(killing|murder|murders|assassination|death|execution|disappearance|kidnapping|lynching|shooting|massacre|siege|robbery|escape|trial) of\b|\b(shooting|shootings|massacre|riot|robbery|heist|bombing|hijacking|disaster|fire|flood|explosion|crash|gunfight|flight \d+)\b/i.test(t))return cap(t.replace(/\s*\(.*\)$/,''));
+  return headline(c.text);
+}
 function storyOf(c,m,d,intro){
   const parts=String(intro||c.page.extract||'').split(/\n+/).map(s=>s.trim()).filter(p=>p.length>1);
+  // A whole-country or whole-state place gets sharpened to a town named in the article, when there is one.
+  if(!/,/.test(c.place.label)&&intro){const p=placeOf(intro);if(p&&/,/.test(p.label)&&(c.place.label==='United States'||p.label.endsWith(', '+c.place.label)))c=Object.assign({},c,{place:p})}
   return {year:c.year,m,d,date:c.year+'-'+pad(m)+'-'+pad(d),when:niceDate(c.year,m,d),where:c.place.label,place:c.place,
-    head:headline(c.text),lede:headline(c.text)===c.text.replace(/\s+/g,' ').trim().replace(/\.$/,'')?null:c.text,parts,article:c.page.title.replace(/_/g,' '),
+    head:shortHead(c),lede:shortHead(c)===c.text.replace(/\s+/g,' ').trim().replace(/\.$/,'')?null:c.text,parts,article:c.page.title.replace(/_/g,' '),
     url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(c.page.title)};
 }
 const FILL_PLACES=['New York, NY','Auburn, ME','Chicago, IL','Tombstone, AZ','Deadwood, SD','Lowell, MA','San Francisco, CA','Bisbee, AZ','Richmond, VA','Bangor, ME','New Orleans, LA','Butte, MT','Wheeling, WV','Honolulu, HI','Omaha, NE','Key West, FL','Galveston, TX','Leadville, CO','Nome, AK','St. Paul, MN','Burlington, VT','Savannah, GA','Dodge City, KS','Virginia City, NV','Seattle, WA','Tulsa, OK','Charleston, SC','Paducah, KY','Wilmington, DE','Brattleboro, VT','Salt Lake City, UT','Detroit, MI','Bismarck, ND','Ogden, UT','Fargo, ND','Natchez, MS'];
